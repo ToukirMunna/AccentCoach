@@ -1,5 +1,6 @@
 package com.toukirstudio.accentcoach.domain.repository
 
+import com.toukirstudio.accentcoach.domain.model.AiCritique
 import com.toukirstudio.accentcoach.domain.model.AudioBuffer
 import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
 import kotlinx.coroutines.CoroutineScope
@@ -74,4 +75,11 @@ interface TtsClipGenerator {
         style: TtsSpeakingStyle,
         sourceLabel: String
     ): Long
+}
+
+/**
+ * Android-free boundary for optional Gemini multimodal audio-to-audio critique.
+ */
+interface AccentCritiqueGateway {
+    suspend fun critique(refPath: String, userPath: String, transcript: String): AiCritique
 }

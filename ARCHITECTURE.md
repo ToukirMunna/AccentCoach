@@ -36,9 +36,10 @@ Zero Android dependencies. All engines operate on 16 kHz mono normalized `AudioB
 * **`PitchTracker`**: YIN F0 estimator (70–450 Hz) with CMND, parabolic interpolation, RMS voicing gate, and 3-frame median smoothing.
 * **`PitchNormalizer`**: Speaker-independent Hz -> Semitones (relative to median) -> Z-score normalization + gap interpolation.
 * **`MfccExtractor`**: 26-band triangular Mel filterbank, DCT-II (13 MFCCs), CMVN, and Delta velocity features.
-* **`DtwAligner`**: Sakoe-Chiba banded Derivative DTW (DDTW) for pitch contours and multivariate cosine-distance DTW for MFCC+Delta vectors.
-* **`RhythmAnalyzer`**: Syllable-peak energy detector estimating nPVI-like duration variability, stress-vs-reduced dynamic contrast, and speaking rate ratio.
-* **`AccentComparator`**: Orchestrates Melody, Rhythm, and Sound Shape scoring, aligned overlay curves, and timestamped `MismatchSegment` extraction for tap-to-A/B replay.
+* **`DtwAligner`**: Sakoe-Chiba banded Derivative DTW (DDTW) for pitch contours and Delta-weighted cosine-distance DTW for MFCC+Delta vectors (downweights `c0` mic loudness).
+* **`ScoringMath`**: Zero-floored linear calibration, Pearson correlation, and contour slope-direction agreement helpers.
+* **`RhythmAnalyzer`**: Aligned energy-envelope correlation + syllable-peak nPVI variability + stress-vs-reduced dynamic contrast + speaking rate ratio.
+* **`AccentComparator`**: Orchestrates zero-floored Melody/Rhythm/Sound Shape scoring, `isOffTarget` unrelated-speech gate, aligned overlay curves, and timestamped `MismatchSegment` extraction.
 * **`TdPsolaEngine`**: Offline pitch-synchronous overlap-add prosody transplantation ("My Voice, Their Melody") preserving user vocal timbre.
 
 ---
@@ -53,7 +54,7 @@ com.toukirstudio.accentcoach/
 │   ├── audio/            (AudioDecoder, AudioPlayer, AudioRecorder, ClipFileStore, GeminiClipGenerator, MediaServiceImpls)
 │   ├── local/            (AppDatabase v2, Migrations, DAOs, Entities)
 │   ├── preferences/      (ThemePreferences DataStore)
-│   ├── remote/gemini/    (WsFrameCodec, Rfc6455WebSocketClient, GeminiLiveAudioClient)
+│   ├── remote/gemini/    (WsFrameCodec, Rfc6455WebSocketClient, GeminiLiveAudioClient, GeminiCritiqueClient)
 │   └── repository/       (ClipRepositoryImpl, AttemptRepositoryImpl, ComparisonSerializer)
 ├── di/                   (AppContainer, DispatcherProvider, ViewModelFactoryHelper)
 ├── domain/
@@ -64,7 +65,7 @@ com.toukirstudio.accentcoach/
     ├── common/           (ComparisonChart, ComparisonChartDrawing, WaveformComponents)
     ├── library/          (LibraryScreen, LibraryCards, LibraryDialogs, GenerateAudioDialog, LibraryViewModel)
     ├── navigation/       (AppNavigation: LibraryRoute, PracticeRoute, SettingsRoute)
-    ├── practice/         (PracticeScreen, PracticeControls, PracticeUiState, ScriptTeleprompterCard, ReviewHeroCard, ComparisonCards, PracticeViewModel)
+    ├── practice/         (PracticeScreen, PracticeControls, PracticeUiState, ScriptTeleprompterCard, ReviewHeroCard, AiCritiqueCard, ComparisonCards, PracticeViewModel)
     ├── screens/          (Baseline MainScreen & MainViewModel retained for baseline tests)
     ├── settings/         (SettingsScreen, GeminiSettingsCard, SettingsViewModel)
     └── theme/            (Color WCAG AAA/AA, Type, Theme with Monet + Light + Dark)

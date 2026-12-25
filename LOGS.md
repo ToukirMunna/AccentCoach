@@ -1,4 +1,6 @@
 # Project Logs
+[2026-12-25 05:54 PM]
+Replaced fat-tail exp scoring with zero-floored Pearson pitch correlation, slope-direction matching, aligned energy-envelope rhythm correlation, Delta-weighted MFCC distance (downweighting c0), and an isOffTarget gate so Bangla/gibberish scores low instead of ~40%; added optional Gemini audio-to-audio accent critique (GeminiCritiqueClient, AiCritiqueCard, OffTargetWarningCard) and ScoringCalibrationTest.
 [2026-12-25 05:44 PM]
 Moved Gemini API key out of source into gitignored local.properties injected via BuildConfig.GEMINI_API_KEY (plus Settings override), scrubbed the key from git history, updated AGENTS.md Rule 3 to always commit and push after finishing changes, and published the public GitHub repository ToukirMunna/AccentCoach.
 [2026-12-25 05:41 PM]

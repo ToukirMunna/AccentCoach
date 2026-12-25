@@ -9,6 +9,7 @@ import com.toukirstudio.accentcoach.data.audio.ClipFileStore
 import com.toukirstudio.accentcoach.data.audio.ClipImporterImpl
 import com.toukirstudio.accentcoach.data.audio.GeminiClipGenerator
 import com.toukirstudio.accentcoach.data.audio.PracticeAudioGatewayImpl
+import com.toukirstudio.accentcoach.data.remote.gemini.GeminiCritiqueClient
 import com.toukirstudio.accentcoach.data.remote.gemini.GeminiLiveAudioClient
 import com.toukirstudio.accentcoach.data.local.AppDatabase
 import com.toukirstudio.accentcoach.data.local.MIGRATION_1_2
@@ -20,11 +21,14 @@ import com.toukirstudio.accentcoach.data.preferences.ThemePreferences
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferencesImpl
 import com.toukirstudio.accentcoach.data.repository.AttemptRepositoryImpl
 import com.toukirstudio.accentcoach.data.repository.ClipRepositoryImpl
+import com.toukirstudio.accentcoach.domain.repository.AccentCritiqueGateway
 import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
 import com.toukirstudio.accentcoach.domain.repository.ClipImporter
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
 import com.toukirstudio.accentcoach.domain.repository.TtsClipGenerator
+
+import kotlinx.coroutines.flow.first
 
 /**
  * Manual dependency injection container.
@@ -81,6 +85,19 @@ class AppContainer(private val context: Context) {
 
     // === Gemini Live TTS ===
     val geminiLiveAudioClient: GeminiLiveAudioClient by lazy { GeminiLiveAudioClient() }
+    val geminiCritiqueClient: GeminiCritiqueClient by lazy { GeminiCritiqueClient() }
+
+    val accentCritiqueGateway: AccentCritiqueGateway by lazy {
+        object : AccentCritiqueGateway {
+            override suspend fun critique(refPath: String, userPath: String, transcript: String) =
+                kotlinx.coroutines.withContext(dispatchers.io) {
+                    val refBytes = java.io.File(refPath).readBytes()
+                    val userBytes = java.io.File(userPath).readBytes()
+                    val keyOverride = themePreferences.geminiApiKeyOverride.first()
+                    geminiCritiqueClient.critique(refBytes, userBytes, transcript, keyOverride)
+                }
+        }
+    }
 
     val ttsClipGenerator: TtsClipGenerator by lazy {
         GeminiClipGenerator(

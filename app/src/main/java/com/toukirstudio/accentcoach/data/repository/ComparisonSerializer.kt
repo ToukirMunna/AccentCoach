@@ -44,7 +44,8 @@ private data class ComparisonDto(
     val userEnergyCurveAligned: List<Float>,
     val frameSoundError: List<Float>,
     val mismatches: List<MismatchDto>,
-    val rhythm: RhythmDto
+    val rhythm: RhythmDto,
+    val isOffTarget: Boolean = false
 )
 
 /**
@@ -91,7 +92,8 @@ object ComparisonSerializer {
                 refStressContrast = result.rhythm.refStressContrast,
                 userStressContrast = result.rhythm.userStressContrast,
                 speechRateRatio = result.rhythm.speechRateRatio
-            )
+            ),
+            isOffTarget = result.isOffTarget
         )
         return json.encodeToString(dto)
     }
@@ -131,7 +133,8 @@ object ComparisonSerializer {
                 refStressContrast = dto.rhythm.refStressContrast,
                 userStressContrast = dto.rhythm.userStressContrast,
                 speechRateRatio = dto.rhythm.speechRateRatio
-            )
+            ),
+            isOffTarget = dto.isOffTarget
         )
     }.getOrNull()
 }

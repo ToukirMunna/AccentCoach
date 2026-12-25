@@ -1,5 +1,6 @@
 package com.toukirstudio.accentcoach.ui.practice
 
+import com.toukirstudio.accentcoach.domain.model.AiCritique
 import com.toukirstudio.accentcoach.domain.model.Attempt
 import com.toukirstudio.accentcoach.domain.model.Clip
 import com.toukirstudio.accentcoach.domain.model.ComparisonResult
@@ -28,7 +29,10 @@ data class PracticeUiState(
     val micAmplitude: Float = 0f,
     val micHistory: List<Float> = emptyList(),
     val recordingElapsedMs: Long = 0L,
-    val showScriptDialog: Boolean = false
+    val showScriptDialog: Boolean = false,
+    val aiCritique: AiCritique? = null,
+    val isCritiquing: Boolean = false,
+    val critiqueError: String? = null
 ) {
     val previousAttemptDelta: Int?
         get() {

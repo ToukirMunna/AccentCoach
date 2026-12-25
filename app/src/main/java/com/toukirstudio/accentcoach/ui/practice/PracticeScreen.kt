@@ -52,6 +52,7 @@ fun PracticeScreen(
                 clipRepository = appContainer.clipRepository,
                 attemptRepository = appContainer.attemptRepository,
                 audioGateway = appContainer.practiceAudioGateway,
+                critiqueGateway = appContainer.accentCritiqueGateway,
                 themePreferences = appContainer.themePreferences,
                 dispatchers = appContainer.dispatchers
             )
@@ -182,7 +183,18 @@ private fun PracticeBody(
         if (comparison == null) {
             item(key = "prompt") { PromptCard() }
         } else {
+            if (comparison.isOffTarget) {
+                item(key = "off_target") { OffTargetWarningCard() }
+            }
             item(key = "hero_review") { ReviewHeroCard(comparison, state.previousAttemptDelta) }
+            item(key = "ai_critique") {
+                AiCritiqueCard(
+                    critique = state.aiCritique,
+                    isLoading = state.isCritiquing,
+                    errorText = state.critiqueError,
+                    onAnalyzeClick = viewModel::requestAiCritique
+                )
+            }
             item(key = "chart") {
                 ComparisonChartCard(comparison, playbackCursor = chartCursor, onSegmentTapped = viewModel::playMismatchAB)
             }

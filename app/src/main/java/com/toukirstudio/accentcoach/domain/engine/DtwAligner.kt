@@ -24,14 +24,44 @@ object DtwAligner {
     fun alignVectors(
         ref: Array<FloatArray>,
         user: Array<FloatArray>,
-        bandFraction: Float = 0.25f
+        bandFraction: Float = 0.22f
     ): AlignmentResult {
         val n = ref.size
         val m = user.size
         if (n == 0 || m == 0) return emptyAlignment(n)
 
         val band = max(max(n, m) * bandFraction, abs(n - m).toFloat() + 4f).toInt()
-        return runBandedDtw(n, m, band) { i, j -> cosineDistance(ref[i], user[j]) }
+        return runBandedDtw(n, m, band) { i, j -> weightedMfccDistance(ref[i], user[j]) }
+    }
+
+    /**
+     * Downweights c0 (energy/mic loudness) and emphasizes Delta velocity
+     * features (indices >= half) so mouth transitions outweigh mic timbre.
+     */
+    fun weightedMfccDistance(a: FloatArray, b: FloatArray): Float {
+        val len = minOf(a.size, b.size)
+        if (len == 0) return 1f
+        val half = len / 2
+        val staticDist = sliceCosineDistance(a, b, start = 1.coerceAtMost(half), end = half)
+        val deltaDist = sliceCosineDistance(a, b, start = (half + 1).coerceAtMost(len), end = len)
+        return (staticDist * 0.42f + deltaDist * 0.58f).coerceIn(0f, 2f)
+    }
+
+    private fun sliceCosineDistance(a: FloatArray, b: FloatArray, start: Int, end: Int): Float {
+        if (end <= start) return cosineDistance(a, b)
+        var dot = 0.0
+        var normA = 0.0
+        var normB = 0.0
+        for (i in start until end) {
+            val av = a[i].toDouble()
+            val bv = b[i].toDouble()
+            dot += av * bv
+            normA += av * av
+            normB += bv * bv
+        }
+        val denom = sqrt(normA) * sqrt(normB)
+        if (denom < 1e-9) return 1f
+        return (1.0 - (dot / denom).coerceIn(-1.0, 1.0)).toFloat()
     }
 
     /**

@@ -153,4 +153,15 @@
     <string name="chart_axis_mid">Mid</string>
     <string name="chart_axis_low">Low</string>
     <string name="action_delete_take">Delete take</string>
+    <string name="review_off_target_title">Different Speech Detected</string>
+    <string name="review_off_target_body">This take did not line up with the reference phrase. Scores are capped—make sure you spoke the same English words.</string>
+    <string name="critique_card_title">Deep AI Accent Critique</string>
+    <string name="critique_button_analyze">Analyze Accent with Gemini</string>
+    <string name="critique_loading">Comparing both audio clips directly…</string>
+    <string name="critique_words_mismatch">Words did not match</string>
+    <string name="critique_words_matched">Words matched</string>
+    <string name="critique_accent_label">Accent</string>
+    <string name="critique_fixes_title">What to Fix Next</string>
+    <string name="critique_error_format">AI critique failed: %1$s</string>
+    <string name="critique_hint">Sends Original + Your Take directly to Gemini for phonetic feedback (flap /t/, /v/ vs /w/, /th/, vowel reduction, stress).</string>
 </resources>

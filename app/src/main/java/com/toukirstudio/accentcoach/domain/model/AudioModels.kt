@@ -133,8 +133,23 @@ data class ComparisonResult(
     val userEnergyCurveAligned: List<Float>,
     val frameSoundError: List<Float>,
     val mismatches: List<MismatchSegment>,
-    val rhythm: RhythmSummary
+    val rhythm: RhythmSummary,
+    val isOffTarget: Boolean = false
 ) {
     val overallScore: Int
         get() = ((melodyScore * 0.4f) + (rhythmScore * 0.35f) + (soundScore * 0.25f)).toInt()
 }
+
+/**
+ * Multimodal Gemini audio-to-audio coaching critique (optional deep check).
+ */
+data class AiCritique(
+    val wordsMatched: Boolean,
+    val detectedIssue: String,
+    val accentScore: Int,
+    val intonationScore: Int,
+    val rhythmScore: Int,
+    val soundScore: Int,
+    val summary: String,
+    val fixes: List<String>
+)

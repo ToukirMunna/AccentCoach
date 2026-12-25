@@ -10,6 +10,7 @@ import com.toukirstudio.accentcoach.domain.engine.TdPsolaEngine
 import com.toukirstudio.accentcoach.domain.model.Attempt
 import com.toukirstudio.accentcoach.domain.model.MismatchSegment
 import com.toukirstudio.accentcoach.domain.model.ShadowMode
+import com.toukirstudio.accentcoach.domain.repository.AccentCritiqueGateway
 import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
@@ -29,6 +30,7 @@ class PracticeViewModel(
     private val clipRepository: ClipRepository,
     private val attemptRepository: AttemptRepository,
     private val audioGateway: PracticeAudioGateway,
+    private val critiqueGateway: AccentCritiqueGateway,
     private val themePreferences: ThemePreferences,
     private val dispatchers: DispatcherProvider
 ) : ViewModel() {
@@ -82,7 +84,20 @@ class PracticeViewModel(
 
     fun selectAttempt(attempt: Attempt) {
         val comp = ComparisonSerializer.decodeComparison(attempt.comparisonJson)
-        _uiState.update { it.copy(activeAttempt = attempt, activeComparison = comp) }
+        _uiState.update { it.copy(activeAttempt = attempt, activeComparison = comp, aiCritique = null, critiqueError = null) }
+    }
+
+    fun requestAiCritique() {
+        val state = _uiState.value
+        val clip = state.clip ?: return
+        val attempt = state.activeAttempt ?: return
+        if (state.isCritiquing) return
+        _uiState.update { it.copy(isCritiquing = true, critiqueError = null) }
+        viewModelScope.launch {
+            runCatching { critiqueGateway.critique(clip.filePath, attempt.userFilePath, clip.transcript) }
+                .onSuccess { res -> _uiState.update { it.copy(isCritiquing = false, aiCritique = res) } }
+                .onFailure { err -> _uiState.update { it.copy(isCritiquing = false, critiqueError = err.message ?: "error") } }
+        }
     }
 
     fun deleteActiveAttempt() {

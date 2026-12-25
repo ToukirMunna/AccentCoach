@@ -19,7 +19,8 @@ object RhythmAnalyzer {
         userEnergyNorm: FloatArray,
         refDurationMs: Long,
         userDurationMs: Long,
-        hopMs: Float = 10f
+        hopMs: Float = 10f,
+        alignedUserEnergy: FloatArray? = null
     ): Pair<Int, RhythmSummary> {
         val refSmooth = AudioPrep.smoothArray(refEnergyNorm, windowRadius = 2)
         val userSmooth = AudioPrep.smoothArray(userEnergyNorm, windowRadius = 2)
@@ -47,12 +48,23 @@ object RhythmAnalyzer {
         }
         val ratePenalty = abs(1f - rateRatio).coerceAtMost(0.8f)
 
-        val npviScore = (1f - npviDiff.coerceIn(0f, 1f)) * 100f
-        val contrastScore = (1f - contrastDiff.coerceIn(0f, 1f)) * 100f
-        val rateScore = (1f - (ratePenalty / 0.8f)) * 100f
+        val npviScore = ScoringMath.linearScore(1f - npviDiff, zeroAt = 0.25f, hundredAt = 0.92f).toFloat()
+        val contrastScore = ScoringMath.linearScore(1f - contrastDiff, zeroAt = 0.25f, hundredAt = 0.92f).toFloat()
+        val rateScore = ScoringMath.linearScore(1f - ratePenalty, zeroAt = 0.35f, hundredAt = 0.92f).toFloat()
 
-        val combined = ((npviScore * 0.45f) + (contrastScore * 0.35f) + (rateScore * 0.20f))
-            .toInt().coerceIn(0, 100)
+        val combined = if (alignedUserEnergy != null && alignedUserEnergy.size >= 8) {
+            val uniformUser = resampleToLength(userEnergyNorm, refEnergyNorm.size)
+            val envCorr = max(
+                ScoringMath.pearson(refEnergyNorm, alignedUserEnergy),
+                ScoringMath.pearson(refEnergyNorm, uniformUser)
+            )
+            val envScore = ScoringMath.linearScore(envCorr, zeroAt = 0.12f, hundredAt = 0.80f).toFloat()
+            ((envScore * 0.50f) + (npviScore * 0.22f) + (contrastScore * 0.18f) + (rateScore * 0.10f))
+                .toInt().coerceIn(0, 100)
+        } else {
+            ((npviScore * 0.45f) + (contrastScore * 0.35f) + (rateScore * 0.20f))
+                .toInt().coerceIn(0, 100)
+        }
 
         return combined to RhythmSummary(
             refNpvi = refNpvi,
@@ -63,6 +75,18 @@ object RhythmAnalyzer {
         )
     }
 
+    private fun resampleToLength(src: FloatArray, targetLen: Int): FloatArray {
+        if (src.isEmpty() || targetLen <= 0) return FloatArray(targetLen.coerceAtLeast(0))
+        if (src.size == targetLen) return src
+        return FloatArray(targetLen) { i ->
+            val pos = (i.toDouble() * (src.size - 1)) / (targetLen - 1).coerceAtLeast(1)
+            val i0 = pos.toInt().coerceIn(0, src.lastIndex)
+            val i1 = (i0 + 1).coerceAtMost(src.lastIndex)
+            val frac = (pos - i0).toFloat()
+            src[i0] + (src[i1] - src[i0]) * frac
+        }
+    }
+
     private fun detectSyllablePeaks(energy: FloatArray, hopMs: Float): List<Int> {
         if (energy.size < 5) return emptyList()
         val minSpacingFrames = (95f / hopMs).toInt().coerceAtLeast(3)
@@ -71,7 +95,8 @@ object RhythmAnalyzer {
         for (i in 2 until energy.size - 2) {
             val v = energy[i]
             if (v >= threshold && v >= energy[i - 1] && v >= energy[i + 1] &&
-                v > energy[i - 2] && v > energy[i + 2]
+                v >= energy[i - 2] && v >= energy[i + 2] &&
+                (v > energy[i - 2] || v > energy[i + 2])
             ) {
                 if (peaks.isEmpty() || i - peaks.last() >= minSpacingFrames) {
                     peaks.add(i)
