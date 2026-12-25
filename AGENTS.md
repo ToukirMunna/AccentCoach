@@ -12,7 +12,7 @@
   `<Summary of changes in a few sentences.>`
 
 ### 3. Git & GitHub Protocol
-- Automatic Commits & Pushes: Automatically git add, git commit, and git push every single time after completing an implemented change or fix (after updating LOGS.md so it is included in the commit).
+- Automatic Commits & Pushes: Commit after each completed phase (after updating `LOGS.md` so it is included in the commit). Run `git push` only when a git remote is configured (`git remote` is non-empty); never fail or loop when running local-only.
 - Author: `Toukir Munna <toukirahmhedmunna@gmail.com>`, default branch: `main`.
 
 ### 4. Architecture & Line Ceilings
@@ -31,7 +31,7 @@
 
 ### 6. Design System & Semantic Colors
 - Use only semantic `MaterialTheme.colorScheme` tokens or `ui/theme/Color.kt`.
-- Themes: Dynamic Monet, Light, Dark only.
+- Themes: Dynamic Monet (optional toggle on Android 12+), System, Light, and Dark only.
 - No pure #000000 / #FFFFFF:
   - Light: BG `#F8F9FA`, Surface `#FEFEFE`, Container `#F1F3F5`.
   - Dark: BG `#121316`, Surface `#1A1C1E`, Container `#222428`.
@@ -46,7 +46,7 @@
 - Agent attaches for `testDebugUnitTest` and `assembleDebug`:
   `$env:JAVA_HOME="C:\Java\jdk-21"; $env:PATH="$env:JAVA_HOME\bin;$env:PATH"; .\gradlew.bat --daemon <task>`
 - Never pass CLI JVM/heap flags (strictly in `gradle.properties`).
-- Daemon check command: `@(Get-CimInstance Win32_Process -Filter "CommandLine like '%GradleDaemon%'").Count -gt 0`
+- Daemon check command: `@(Get-CimInstance Win32_Process -Filter "Name='java.exe' AND CommandLine like '%GradleDaemon%'").Count -gt 0` (filtering `Name='java.exe'` prevents PowerShell from matching its own command line).
 - Mandatory Pre-check: Always run daemon check before running Gradle. If false (no daemon in RAM): STOP immediately and ask user to run `start-daemon.bat`. NEVER run Gradle commands if no daemon is running.
 - Release builds (`assembleRelease`, `bundleRelease`): user-triggered only (`--max-workers=2`).
 
@@ -76,7 +76,7 @@
   1. `settings.gradle.kts`: `rootProject.name = "<App_Name>"`
   2. `app/build.gradle.kts`: update `namespace` & `applicationId = "com.toukirstudio.<app_name>"`
   3. `app/src/main/res/values/strings.xml`: update `app_name`
-  4. Mandatory Theme Architecture: Every app MUST provide an in-app System / Light / Dark theme switcher in Settings from day one, backed by persistent DataStore preferences and observed app-wide.
+  4. Mandatory Theme Architecture: Every app MUST provide an in-app System / Light / Dark theme switcher plus a Dynamic Monet toggle (Android 12+) in Settings from day one, backed by persistent DataStore preferences and observed app-wide.
 - Pinned Golden Stack deps: Gradle `8.10.2`, AGP `8.8.0`, Kotlin `2.0.21`, Compose BOM `2024.11.00`, Room `2.6.1`, JUnit `4.13.2`. NEVER upgrade, downgrade, replace, or add libraries unless explicitly ordered.
 
 ### 12. Verification Discipline
@@ -88,7 +88,7 @@
 ### 13. Workspace & Tooling Invariants
 - Zero Android Studio Dependency: Pure standalone OpenJDK 21 at `C:\Java\jdk-21` and Android SDK at `C:\Android\Sdk`.
 - Root Invariant: `C:\Projects\` must strictly contain folders only. Never place loose files in the root.
-- Global Scripts: All automated workflow scripts are located in `C:\Projects\Scripts\` and globally registered on system `PATH` (`dashboard`, `new-app`, `connect-phone`, `start-daemon`, `stop-daemon`, `deploy`, `status`).
+- Global Scripts: All automated workflow scripts are located in `C:\Projects\Scripts\` and globally registered on system `PATH` (`dashboard`, `new-app`, `connect-phone`, `start-daemon`, `stop-daemon`, `deploy`, `status`). Note: Rule 8's `start-daemon.bat` refers to the `start-daemon` command in that scripts folder.
 
 ### 14. Contrast & Accessibility Invariant (WCAG AAA / AA)
 - Core content, counters, and primary accents must achieve WCAG AAA (≥ 7.0:1) contrast against canvas and surface backgrounds.

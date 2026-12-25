@@ -21,13 +21,16 @@ class MainActivity : ComponentActivity() {
             val themeMode by themePreferences.themeMode.collectAsStateWithLifecycle(
                 initialValue = ThemeMode.SYSTEM
             )
+            val dynamicColor by themePreferences.dynamicColor.collectAsStateWithLifecycle(
+                initialValue = false
+            )
             val isDark = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
 
-            AccentCoachTheme(darkTheme = isDark) {
+            AccentCoachTheme(darkTheme = isDark, dynamicColor = dynamicColor) {
                 AppNavigation()
             }
         }
