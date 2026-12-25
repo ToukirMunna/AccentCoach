@@ -1,0 +1,141 @@
+package com.toukirstudio.accentcoach.ui.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.toukirstudio.accentcoach.domain.model.Clip
+import com.toukirstudio.accentcoach.domain.repository.ClipImporter
+import com.toukirstudio.accentcoach.domain.repository.ClipRepository
+import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface LibraryBanner {
+    data class Imported(val sourceName: String, val count: Int) : LibraryBanner
+    data object PermissionMissing : LibraryBanner
+    data class Error(val detail: String) : LibraryBanner
+}
+
+data class LibraryUiState(
+    val clips: List<Clip> = emptyList(),
+    val isImporting: Boolean = false,
+    val isRecordingRef: Boolean = false,
+    val micAmplitude: Float = 0f,
+    val banner: LibraryBanner? = null,
+    val renameTarget: Clip? = null,
+    val deleteTarget: Clip? = null
+)
+
+class LibraryViewModel(
+    private val clipRepository: ClipRepository,
+    private val clipImporter: ClipImporter,
+    private val audioGateway: PracticeAudioGateway
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(LibraryUiState())
+    val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            clipRepository.observeClips()
+                .catch { e -> _uiState.update { it.copy(banner = LibraryBanner.Error(e.message.orEmpty())) } }
+                .collect { clips -> _uiState.update { it.copy(clips = clips) } }
+        }
+        viewModelScope.launch {
+            audioGateway.micAmplitude.collect { amp ->
+                _uiState.update { it.copy(micAmplitude = amp) }
+            }
+        }
+    }
+
+    fun importAudio(uriString: String, fallbackTitle: String) {
+        if (_uiState.value.isImporting) return
+        _uiState.update { it.copy(isImporting = true, banner = null) }
+        viewModelScope.launch {
+            runCatching { clipImporter.importFromUri(uriString, fallbackTitle) }
+                .onSuccess { outcome ->
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            banner = LibraryBanner.Imported(outcome.sourceName, outcome.slicedCount)
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            banner = LibraryBanner.Error(err.message ?: "unknown")
+                        )
+                    }
+                }
+        }
+    }
+
+    fun toggleRecordReference(titlePrefix: String, sourceLabel: String) {
+        if (_uiState.value.isRecordingRef) {
+            _uiState.update { it.copy(isRecordingRef = false, isImporting = true) }
+            viewModelScope.launch {
+                val buf = audioGateway.stopRecording()
+                val title = titlePrefix.format(_uiState.value.clips.size + 1)
+                runCatching { clipImporter.saveRecordedReference(buf, title, sourceLabel) }
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                isImporting = false,
+                                banner = LibraryBanner.Imported(sourceLabel, 1)
+                            )
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update {
+                            it.copy(
+                                isImporting = false,
+                                banner = LibraryBanner.Error(err.message ?: "short")
+                            )
+                        }
+                    }
+            }
+        } else {
+            val started = audioGateway.startRecording(viewModelScope)
+            if (started) {
+                _uiState.update { it.copy(isRecordingRef = true, banner = null) }
+            } else {
+                _uiState.update { it.copy(banner = LibraryBanner.PermissionMissing) }
+            }
+        }
+    }
+
+    fun onPermissionDenied() {
+        _uiState.update { it.copy(banner = LibraryBanner.PermissionMissing) }
+    }
+
+    fun dismissBanner() = _uiState.update { it.copy(banner = null) }
+
+    fun requestRename(clip: Clip) = _uiState.update { it.copy(renameTarget = clip) }
+    fun cancelRename() = _uiState.update { it.copy(renameTarget = null) }
+
+    fun confirmRename(newTitle: String) {
+        val target = _uiState.value.renameTarget ?: return
+        _uiState.update { it.copy(renameTarget = null) }
+        viewModelScope.launch { clipRepository.renameClip(target.id, newTitle) }
+    }
+
+    fun requestDelete(clip: Clip) = _uiState.update { it.copy(deleteTarget = clip) }
+    fun cancelDelete() = _uiState.update { it.copy(deleteTarget = null) }
+
+    fun confirmDelete() {
+        val target = _uiState.value.deleteTarget ?: return
+        _uiState.update { it.copy(deleteTarget = null) }
+        viewModelScope.launch { clipRepository.deleteClip(target.id) }
+    }
+
+    override fun onCleared() {
+        if (_uiState.value.isRecordingRef) {
+            audioGateway.release()
+        }
+    }
+}

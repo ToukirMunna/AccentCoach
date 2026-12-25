@@ -1,0 +1,63 @@
+package com.toukirstudio.accentcoach.domain.repository
+
+import com.toukirstudio.accentcoach.domain.model.AudioBuffer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Result of importing an audio file (possibly auto-sliced into 3-15s phrases).
+ */
+data class ImportOutcome(
+    val sourceName: String,
+    val createdClipIds: List<Long>,
+    val slicedCount: Int
+)
+
+/**
+ * Android-free boundary for importing, decoding, and auto-slicing reference audio.
+ */
+interface ClipImporter {
+    suspend fun importFromUri(uriString: String, fallbackTitle: String): ImportOutcome
+    suspend fun saveRecordedReference(buffer: AudioBuffer, title: String, sourceLabel: String): Long
+}
+
+/**
+ * Android-free boundary for audio capture, storage, and playback.
+ */
+interface PracticeAudioGateway {
+    val playingTag: StateFlow<String?>
+    val playbackProgress: StateFlow<Float>
+    val isRecording: StateFlow<Boolean>
+    val micAmplitude: StateFlow<Float>
+
+    fun play(
+        scope: CoroutineScope,
+        path: String,
+        tag: String,
+        speed: Float,
+        loop: Boolean,
+        startMs: Long = 0L,
+        endMs: Long? = null,
+        onComplete: () -> Unit = {}
+    )
+
+    fun playAB(
+        scope: CoroutineScope,
+        refPath: String,
+        refStartMs: Long,
+        refEndMs: Long,
+        userPath: String,
+        userStartMs: Long,
+        userEndMs: Long,
+        speed: Float
+    )
+
+    fun stopPlayback()
+    fun startRecording(scope: CoroutineScope): Boolean
+    suspend fun stopRecording(): AudioBuffer
+    fun release()
+
+    suspend fun readAudio(path: String): AudioBuffer
+    suspend fun saveUserTake(buffer: AudioBuffer): String
+    suspend fun saveTransplanted(buffer: AudioBuffer): String
+}

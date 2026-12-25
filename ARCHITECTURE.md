@@ -1,92 +1,70 @@
-﻿# 🏗️ System Architecture & Technical Reference
+﻿# System Architecture & Technical Reference
 
 **Project Name**: AccentCoach
-**Package Name**: `com.toukirstudio.accentcoach`  
-**Application ID**: `com.toukirstudio.accentcoach`  
+**Package Name**: `com.toukirstudio.accentcoach`
+**Application ID**: `com.toukirstudio.accentcoach` (debug suffix `.debug`)
 
 ---
 
 ## 1. Core Tech Stack
-* **Platform**: Android (Min SDK: 29 / Android 10+, Target SDK: 35, Compile SDK: 36, ABI: `arm64-v8a` for release, `arm64-v8a` + `x86_64` for debug emulators)
+* **Platform**: Android (Min SDK: 29 / Android 10+, Target SDK: 35, Compile SDK: 36, ABI: `arm64-v8a` for release, `arm64-v8a` + `x86_64` for debug)
 * **Language & Tooling**: Kotlin `2.0.21`, Gradle `8.10.2`, AGP `8.8.0`, Java `21`, Kotlinx Serialization
-* **Architecture**: Clean Architecture + MVVM with Unidirectional Data Flow (UDF)
-* **Dependency Injection**: Manual DI via `AppContainer` with `DispatcherProvider` (Zero-reflection, zero-overhead, instant compilation)
-* **UI Toolkit**: Single-Activity Jetpack Compose + Material 3 (Monet + Light + Dark) + Type-Safe Navigation (`@Serializable` routes)
-* **Local Persistence**: Room SQLite (Local-First, TypeConverters, Non-Destructive Migrations, KSP schema export to `app/schemas`)
-* **Remote Networking (Optional)**: Retrofit / Ktor / Firebase / WebSockets
-* **Preferences**: Jetpack DataStore / EncryptedSharedPreferences
-* **Async & Concurrency**: Kotlin Coroutines (abstracted via `DispatcherProvider`) + Flow
-* **Testing Pipeline**: JUnit 4, `kotlinx-coroutines-test` (`runTest`), Turbine (`Flow.test {}`), Compose UI Test Rule
-* **Background Tasks**: Android WorkManager (Periodic & OneTime Workers)
-* **Build & Shrinking**: R8 Minification + Resource Shrinking (-dontobfuscate, -dontoptimize) + ProGuard Keep Rules
+* **Architecture**: Clean Architecture + MVVM with Unidirectional Data Flow (UDF), 100% offline with zero transcription
+* **Dependency Injection**: Manual DI via `AppContainer` with `DispatcherProvider` (zero reflection)
+* **UI Toolkit**: Single-Activity Jetpack Compose + Material 3 (System / Light / Dark + Dynamic Monet toggle on Android 12+) + Type-Safe Navigation (`@Serializable` routes)
+* **Local Persistence**: Room SQLite (`app_database` v2, non-destructive `MIGRATION_1_2`, KSP schema export to `app/schemas`)
+* **Preferences**: Jetpack DataStore (`ThemePreferences`: `theme_mode`, `dynamic_color`, `default_playback_speed`)
+* **Audio I/O**: Built-in Android SDK (`MediaExtractor`, `MediaCodec`, `AudioRecord`, `MediaPlayer` with `PlaybackParams`, Storage Access Framework) — zero extra libraries
+* **Testing**: JUnit 4, `kotlinx-coroutines-test`, Turbine, Compose UI Test
 
 ---
 
-## 2. Database & Schema Hierarchy
+## 2. Database & Schema Hierarchy (`app_database`, Version 2)
 
-### Room Database (`app_database`, Version 1)
-
-* **`app_configs` Table**:
-  * `config_key` (`TEXT PRIMARY KEY NOT NULL`)
-  * `config_value` (`TEXT NOT NULL`)
-  * `updated_at` (`INTEGER NOT NULL`)
+* **`app_configs`** (v1 baseline, preserved): `config_key` (PK), `config_value`, `updated_at`
+* **`clips`** (added in `MIGRATION_1_2`): `id` (PK autoincrement), `title`, `source_name`, `file_path`, `duration_ms`, `peaks_json`, `created_at`
+* **`attempts`** (added in `MIGRATION_1_2`): `id` (PK autoincrement), `clip_id` (FK -> `clips.id` ON DELETE CASCADE, indexed), `user_file_path`, `transplanted_file_path` (nullable), `melody_score`, `rhythm_score`, `sound_score`, `comparison_json`, `created_at`
 
 ---
 
-## 3. Core Domain Engines & Business Logic
-
-*(Document core business logic engines, calculators, algorithms, or sync processors here)*
+## 3. Pure-Kotlin DSP Engine (`domain/engine/`)
+Zero Android dependencies. All engines operate on 16 kHz mono normalized `AudioBuffer` PCM floats:
+* **`WavCodec`**: 16-bit mono PCM WAV encode/decode and linear resampling.
+* **`AudioPrep`**: Peak normalization, RMS energy frames, silence trimming, VAD mask, smoothing, UI peak downsampling.
+* **`PhraseSlicer`**: Energy/pause-based auto-slicing of long podcasts into 3–15 s shadowing phrases.
+* **`Fft`**: Pre-emphasis, Hamming window, iterative Cooley-Tukey radix-2 FFT, power spectrum.
+* **`PitchTracker`**: YIN F0 estimator (70–450 Hz) with CMND, parabolic interpolation, RMS voicing gate, and 3-frame median smoothing.
+* **`PitchNormalizer`**: Speaker-independent Hz -> Semitones (relative to median) -> Z-score normalization + gap interpolation.
+* **`MfccExtractor`**: 26-band triangular Mel filterbank, DCT-II (13 MFCCs), CMVN, and Delta velocity features.
+* **`DtwAligner`**: Sakoe-Chiba banded Derivative DTW (DDTW) for pitch contours and multivariate cosine-distance DTW for MFCC+Delta vectors.
+* **`RhythmAnalyzer`**: Syllable-peak energy detector estimating nPVI-like duration variability, stress-vs-reduced dynamic contrast, and speaking rate ratio.
+* **`AccentComparator`**: Orchestrates Melody, Rhythm, and Sound Shape scoring, aligned overlay curves, and timestamped `MismatchSegment` extraction for tap-to-A/B replay.
+* **`TdPsolaEngine`**: Offline pitch-synchronous overlap-add prosody transplantation ("My Voice, Their Melody") preserving user vocal timbre.
 
 ---
 
-## 4. Workspace & Repository Structure
+## 4. Package Architecture Map
 
 ```text
-AccentCoach/
-├── .editorconfig         <-- Formatting rules (UTF-8, LF, 4-space indent)
-├── .gitattributes        <-- Line ending normalization
-├── app/                  <-- Main application module (schemas/, src/)
-├── gradle/               <-- Pinned Gradle wrapper & libs.versions.toml
-├── AGENTS.md             <-- Machine contract & coding invariants
-├── ARCHITECTURE.md       <-- System architecture & package reference
-├── LOGS.md               <-- Audit history
-├── build.gradle.kts      <-- Root build script
-├── settings.gradle.kts   <-- Repository & project definitions
-├── gradle.properties     <-- JVM & compiler flags
-├── gradlew / gradlew.bat <-- Universal Gradle wrapper binaries
-└── release-key-TKR.jks   <-- Universal release keystore (gitignored)
-```
-
----
-
-## 5. Package Architecture Map
-
-> *Note: This package hierarchy is the foundational baseline. Create feature-specific sub-packages and modular files under their respective architectural layers (`data/`, `domain/`, `service/`, `ui/`) as features expand to maintain clean separation and respect the 250-line file ceiling.*
-
-```text
-[package_name]/
-├── AccentCoachApplication.kt <-- Application host for DI container
+com.toukirstudio.accentcoach/
+├── AccentCoachApplication.kt
+├── MainActivity.kt
 ├── data/
-│   ├── local/            <-- AppDatabase, DAOs (AppConfigDao), Entities (AppConfigEntity)
-│   ├── remote/           <-- Remote API Clients, DTOs, WebSockets, Firebase Data Sources
-│   ├── preferences/      <-- DataStore (ThemePreferences) / SharedPreferences Wrappers
-│   └── repository/       <-- Repository Implementations
-├── di/
-│   ├── AppContainer.kt           <-- Manual DI Container (zero-reflection)
-│   ├── DispatcherProvider.kt     <-- Coroutine Dispatchers abstraction for testability
-│   └── ViewModelFactoryHelper.kt <-- CreationExtras & ViewModelProvider.Factory bridge
+│   ├── audio/            (AudioDecoder, AudioPlayer, AudioRecorder, ClipFileStore, MediaServiceImpls)
+│   ├── local/            (AppDatabase v2, Migrations, DAOs, Entities)
+│   ├── preferences/      (ThemePreferences DataStore)
+│   └── repository/       (ClipRepositoryImpl, AttemptRepositoryImpl, ComparisonSerializer)
+├── di/                   (AppContainer, DispatcherProvider, ViewModelFactoryHelper)
 ├── domain/
-│   ├── engine/           <-- Business Logic Engines & Algorithmic Processors
-│   ├── model/            <-- Domain Data Classes
-│   └── repository/       <-- Repository Interfaces
-├── service/
-│   ├── worker/           <-- WorkManager Workers
-│   ├── receiver/         <-- Broadcast Receivers
-│   └── notification/     <-- System Notification Helpers
-├── ui/
-│   ├── common/           <-- Reusable UI Components (Cards, Buttons, Dialogs)
-│   ├── screens/          <-- Feature Screens & Decomposed Composables (MainScreen, MainViewModel)
-│   ├── theme/            <-- Color, Type, Theme (Monet + Light + Dark)
-│   └── navigation/       <-- Type-Safe Compose Navigation Graph (AppNavigation.kt)
-└── MainActivity.kt       <-- Edge-to-Edge Single-Activity Host
+│   ├── engine/           (Pure Kotlin DSP pipeline)
+│   ├── model/            (AudioModels, Clip, Attempt, ComparisonResult, ShadowMode)
+│   └── repository/       (ClipRepository, AttemptRepository, ClipImporter, PracticeAudioGateway)
+└── ui/
+    ├── common/           (ComparisonChart, WaveformComponents)
+    ├── library/          (LibraryScreen, LibraryCards, LibraryDialogs, LibraryViewModel)
+    ├── navigation/       (AppNavigation: LibraryRoute, PracticeRoute, SettingsRoute)
+    ├── practice/         (PracticeScreen, PracticeControls, ComparisonCards, PracticeViewModel)
+    ├── screens/          (Baseline MainScreen & MainViewModel retained for baseline tests)
+    ├── settings/         (SettingsScreen, SettingsViewModel)
+    └── theme/            (Color WCAG AAA/AA, Type, Theme with Monet + Light + Dark)
 ```

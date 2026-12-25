@@ -6,6 +6,8 @@ import com.toukirstudio.accentcoach.data.audio.AudioDecoder
 import com.toukirstudio.accentcoach.data.audio.AudioPlayer
 import com.toukirstudio.accentcoach.data.audio.AudioRecorder
 import com.toukirstudio.accentcoach.data.audio.ClipFileStore
+import com.toukirstudio.accentcoach.data.audio.ClipImporterImpl
+import com.toukirstudio.accentcoach.data.audio.PracticeAudioGatewayImpl
 import com.toukirstudio.accentcoach.data.local.AppDatabase
 import com.toukirstudio.accentcoach.data.local.MIGRATION_1_2
 import com.toukirstudio.accentcoach.data.local.dao.AppConfigDao
@@ -16,7 +18,9 @@ import com.toukirstudio.accentcoach.data.preferences.ThemePreferencesImpl
 import com.toukirstudio.accentcoach.data.repository.AttemptRepositoryImpl
 import com.toukirstudio.accentcoach.data.repository.ClipRepositoryImpl
 import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
+import com.toukirstudio.accentcoach.domain.repository.ClipImporter
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
+import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
 
 /**
  * Manual dependency injection container.
@@ -62,4 +66,12 @@ class AppContainer(private val context: Context) {
     val audioDecoder: AudioDecoder by lazy { AudioDecoder(context, dispatchers) }
     val audioRecorder: AudioRecorder by lazy { AudioRecorder(dispatchers) }
     val audioPlayer: AudioPlayer by lazy { AudioPlayer() }
+
+    val clipImporter: ClipImporter by lazy {
+        ClipImporterImpl(audioDecoder, clipFileStore, clipRepository, dispatchers)
+    }
+
+    val practiceAudioGateway: PracticeAudioGateway by lazy {
+        PracticeAudioGatewayImpl(audioPlayer, audioRecorder, clipFileStore)
+    }
 }

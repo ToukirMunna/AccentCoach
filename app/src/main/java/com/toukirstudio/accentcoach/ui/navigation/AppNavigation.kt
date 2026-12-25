@@ -6,32 +6,20 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.toukirstudio.accentcoach.ui.screens.MainScreen
+import androidx.navigation.toRoute
+import com.toukirstudio.accentcoach.ui.library.LibraryScreen
+import com.toukirstudio.accentcoach.ui.practice.PracticeScreen
+import com.toukirstudio.accentcoach.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
-/**
- * Top-level navigation destinations.
- *
- * Define type-safe routes using @Serializable objects or data classes:
- *
- * Simple screen:
- * ```kotlin
- * @Serializable
- * data object MainRoute
- * ```
- *
- * Screen with arguments:
- * ```kotlin
- * @Serializable
- * data class DetailRoute(val itemId: String)
- * ```
- */
 @Serializable
-data object MainRoute
+data object LibraryRoute
 
-// Example parameterized destination:
-// @Serializable
-// data class DetailRoute(val id: String)
+@Serializable
+data class PracticeRoute(val clipId: Long)
+
+@Serializable
+data object SettingsRoute
 
 @Composable
 fun AppNavigation(
@@ -40,15 +28,24 @@ fun AppNavigation(
 ) {
     NavHost(
         navController = navController,
-        startDestination = MainRoute,
+        startDestination = LibraryRoute,
         modifier = modifier
     ) {
-        composable<MainRoute> {
-            MainScreen()
+        composable<LibraryRoute> {
+            LibraryScreen(
+                onOpenClip = { clipId -> navController.navigate(PracticeRoute(clipId)) },
+                onOpenSettings = { navController.navigate(SettingsRoute) }
+            )
         }
-        // composable<DetailRoute> { backStackEntry ->
-        //     val route: DetailRoute = backStackEntry.toRoute()
-        //     DetailScreen(id = route.id, onNavigateBack = { navController.popBackStack() })
-        // }
+        composable<PracticeRoute> { backStackEntry ->
+            val route: PracticeRoute = backStackEntry.toRoute()
+            PracticeScreen(
+                clipId = route.clipId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(onBack = { navController.popBackStack() })
+        }
     }
 }
