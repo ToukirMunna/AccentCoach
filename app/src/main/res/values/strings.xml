@@ -1,0 +1,11 @@
+﻿<resources>
+    <string name="app_name">AccentCoach</string>
+    <string name="welcome_title">Baseline Operational</string>
+    <string name="welcome_subtitle">Clean Architecture, Jetpack Compose, and Material 3 ready for production.</string>
+    <string name="action_explore">Explore Architecture</string>
+    <string name="status_ready">Toolchain Ready</string>
+    <string name="theme_selector_title">Theme Mode</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+</resources>
