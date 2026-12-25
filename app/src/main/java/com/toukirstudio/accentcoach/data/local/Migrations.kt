@@ -1,0 +1,45 @@
+package com.toukirstudio.accentcoach.data.local
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Non-destructive migration from v1 (`app_configs` only) to v2
+ * (adds `clips` and `attempts` tables with cascading FK index).
+ */
+val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `clips` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `source_name` TEXT NOT NULL,
+                `file_path` TEXT NOT NULL,
+                `duration_ms` INTEGER NOT NULL,
+                `peaks_json` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `attempts` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `clip_id` INTEGER NOT NULL,
+                `user_file_path` TEXT NOT NULL,
+                `transplanted_file_path` TEXT,
+                `melody_score` INTEGER NOT NULL,
+                `rhythm_score` INTEGER NOT NULL,
+                `sound_score` INTEGER NOT NULL,
+                `comparison_json` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                FOREIGN KEY(`clip_id`) REFERENCES `clips`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_attempts_clip_id` ON `attempts` (`clip_id`)"
+        )
+    }
+}

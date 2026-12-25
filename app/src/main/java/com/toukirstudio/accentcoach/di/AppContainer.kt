@@ -2,25 +2,25 @@
 
 import android.content.Context
 import androidx.room.Room
+import com.toukirstudio.accentcoach.data.audio.AudioDecoder
+import com.toukirstudio.accentcoach.data.audio.AudioPlayer
+import com.toukirstudio.accentcoach.data.audio.AudioRecorder
+import com.toukirstudio.accentcoach.data.audio.ClipFileStore
 import com.toukirstudio.accentcoach.data.local.AppDatabase
+import com.toukirstudio.accentcoach.data.local.MIGRATION_1_2
 import com.toukirstudio.accentcoach.data.local.dao.AppConfigDao
+import com.toukirstudio.accentcoach.data.local.dao.AttemptDao
+import com.toukirstudio.accentcoach.data.local.dao.ClipDao
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferences
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferencesImpl
+import com.toukirstudio.accentcoach.data.repository.AttemptRepositoryImpl
+import com.toukirstudio.accentcoach.data.repository.ClipRepositoryImpl
+import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
+import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 
 /**
  * Manual dependency injection container.
  * Zero reflection, zero overhead, instant compilation.
- *
- * Wire your Room database, repositories, and ViewModel factories here.
- *
- * Usage:
- * ```
- * // In AccentCoachApplication:
- * val container = AppContainer(applicationContext)
- *
- * // In ViewModel factory:
- * val repository = (application as AccentCoachApplication).container.yourRepository
- * ```
  */
 class AppContainer(private val context: Context) {
 
@@ -33,11 +33,15 @@ class AppContainer(private val context: Context) {
             context,
             AppDatabase::class.java,
             "app_database"
-        ).build()
+        )
+            .addMigrations(MIGRATION_1_2)
+            .build()
     }
 
     // === DAOs ===
     val appConfigDao: AppConfigDao by lazy { database.appConfigDao() }
+    val clipDao: ClipDao by lazy { database.clipDao() }
+    val attemptDao: AttemptDao by lazy { database.attemptDao() }
 
     // === Preferences ===
     val themePreferences: ThemePreferences by lazy {
@@ -45,5 +49,17 @@ class AppContainer(private val context: Context) {
     }
 
     // === Repositories ===
-    // val yourRepository: YourRepository by lazy { YourRepositoryImpl(appConfigDao, dispatchers) }
+    val clipRepository: ClipRepository by lazy {
+        ClipRepositoryImpl(clipDao, attemptDao, dispatchers)
+    }
+
+    val attemptRepository: AttemptRepository by lazy {
+        AttemptRepositoryImpl(attemptDao, dispatchers)
+    }
+
+    // === Offline Audio I/O ===
+    val clipFileStore: ClipFileStore by lazy { ClipFileStore(context, dispatchers) }
+    val audioDecoder: AudioDecoder by lazy { AudioDecoder(context, dispatchers) }
+    val audioRecorder: AudioRecorder by lazy { AudioRecorder(dispatchers) }
+    val audioPlayer: AudioPlayer by lazy { AudioPlayer() }
 }
