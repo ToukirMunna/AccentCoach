@@ -33,6 +33,7 @@ import com.toukirstudio.accentcoach.R
 import com.toukirstudio.accentcoach.di.appContainer
 import com.toukirstudio.accentcoach.di.appViewModelFactory
 import com.toukirstudio.accentcoach.domain.model.Clip
+import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
 
 @Composable
 fun LibraryScreen(
@@ -44,7 +45,9 @@ fun LibraryScreen(
             LibraryViewModel(
                 appContainer.clipRepository,
                 appContainer.clipImporter,
-                appContainer.practiceAudioGateway
+                appContainer.practiceAudioGateway,
+                appContainer.ttsClipGenerator,
+                appContainer.themePreferences
             )
         }
     )
@@ -54,6 +57,7 @@ fun LibraryScreen(
     val fallbackTitle = stringResource(R.string.library_fallback_title)
     val refTitleFormat = stringResource(R.string.library_ref_title_format)
     val micSourceLabel = stringResource(R.string.library_ref_source_mic)
+    val ttsSourceLabel = stringResource(R.string.library_tts_source_label)
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -75,6 +79,7 @@ fun LibraryScreen(
         state = state,
         onOpenClip = onOpenClip,
         onOpenSettings = onOpenSettings,
+        onGenerateClick = viewModel::openGenerateDialog,
         onImportClick = { importLauncher.launch(arrayOf("audio/*")) },
         onRecordClick = {
             val granted = ContextCompat.checkSelfPermission(
@@ -95,6 +100,15 @@ fun LibraryScreen(
         onConfirmDelete = viewModel::confirmDelete,
         modifier = modifier
     )
+    if (state.showGenerateDialog) {
+        GenerateAudioDialog(
+            defaultVoiceName = state.defaultGeminiVoice,
+            onDismiss = viewModel::closeGenerateDialog,
+            onGenerate = { text, voice, style ->
+                viewModel.generateTtsClip(text, voice, style, ttsSourceLabel, onOpenClip)
+            }
+        )
+    }
 }
 
 @Composable
@@ -102,6 +116,7 @@ private fun LibraryContent(
     state: LibraryUiState,
     onOpenClip: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onGenerateClick: () -> Unit,
     onImportClick: () -> Unit,
     onRecordClick: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -141,6 +156,7 @@ private fun LibraryContent(
             state = state,
             padding = padding,
             onOpenClip = onOpenClip,
+            onGenerateClick = onGenerateClick,
             onImportClick = onImportClick,
             onRecordClick = onRecordClick,
             onDismissBanner = onDismissBanner,
@@ -161,6 +177,7 @@ private fun LibraryList(
     state: LibraryUiState,
     padding: PaddingValues,
     onOpenClip: (Long) -> Unit,
+    onGenerateClick: () -> Unit,
     onImportClick: () -> Unit,
     onRecordClick: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -175,8 +192,10 @@ private fun LibraryList(
         item(key = "hero_actions") {
             LibraryHeroActions(
                 isImporting = state.isImporting,
+                isGeneratingTts = state.isGeneratingTts,
                 isRecording = state.isRecordingRef,
                 micAmplitude = state.micAmplitude,
+                onGenerateClick = onGenerateClick,
                 onImportClick = onImportClick,
                 onRecordClick = onRecordClick
             )

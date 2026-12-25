@@ -43,3 +43,15 @@ val MIGRATION_1_2: Migration = object : Migration(1, 2) {
         )
     }
 }
+
+/**
+ * Non-destructive migration from v2 to v3:
+ * adds `transcript` text column to `clips` so the spoken script is shown while shadowing.
+ */
+val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `clips` ADD COLUMN `transcript` TEXT NOT NULL DEFAULT ''"
+        )
+    }
+}

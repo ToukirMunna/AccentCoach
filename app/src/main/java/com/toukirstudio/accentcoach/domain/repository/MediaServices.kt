@@ -1,6 +1,7 @@
 package com.toukirstudio.accentcoach.domain.repository
 
 import com.toukirstudio.accentcoach.domain.model.AudioBuffer
+import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
@@ -60,4 +61,17 @@ interface PracticeAudioGateway {
     suspend fun readAudio(path: String): AudioBuffer
     suspend fun saveUserTake(buffer: AudioBuffer): String
     suspend fun saveTransplanted(buffer: AudioBuffer): String
+}
+
+/**
+ * Android-free boundary for generating reference shadow clips via Gemini Live TTS.
+ */
+interface TtsClipGenerator {
+    suspend fun generateClip(
+        text: String,
+        voiceName: String,
+        modelId: String,
+        style: TtsSpeakingStyle,
+        sourceLabel: String
+    ): Long
 }

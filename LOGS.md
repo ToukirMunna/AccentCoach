@@ -1,4 +1,10 @@
 # Project Logs
+[2026-12-25 05:44 PM]
+Moved Gemini API key out of source into gitignored local.properties injected via BuildConfig.GEMINI_API_KEY (plus Settings override), scrubbed the key from git history, updated AGENTS.md Rule 3 to always commit and push after finishing changes, and published the public GitHub repository ToukirMunna/AccentCoach.
+[2026-12-25 05:41 PM]
+Added Room v3 non-destructive MIGRATION_2_3 (`clips.transcript`), saved exact Gemini TTS scripts automatically, built ScriptTeleprompterCard with live word highlighting and EditScriptDialog, upgraded Play & Review screen with seekable waveform scrubber, live vertical mic meter and recording timer, ReviewHeroCard ring gauge with delta badge and coaching verdict, live playback cursor and Y-axis labels on ComparisonChart, and delete-take button.
+[2026-12-25 05:37 PM]
+Ported zero-dependency Gemini Live WebSocket TTS from MasterMCQ (WsFrameCodec, Rfc6455WebSocketClient, GeminiLiveAudioClient with General American delivery styles and embedded key fallback), added GeminiClipGenerator (24kHz PCM to 16kHz WAV), wired DataStore voice/model/API-key preferences, added Generate Shadow Clip dialog in Library and Gemini Live TTS controls in Settings, and re-enabled INTERNET permission.
 [2026-12-25 05:22 PM]
 Implemented full offline Compose UI (Library with SAF import, auto-slice, mic ref recording, rename/delete; Practice Studio with 3-step ladder, DTW pitch/stress chart, tap-to-A/B replay, TD-PSOLA Golden Melody, Rhythm Contrast, Take History; Settings with System/Light/Dark + Dynamic Monet + speed), fixed strings.xml positional format and deprecated icon warning, updated ARCHITECTURE.md, and verified tests and debug APK build.
 [2026-12-25 05:14 PM]

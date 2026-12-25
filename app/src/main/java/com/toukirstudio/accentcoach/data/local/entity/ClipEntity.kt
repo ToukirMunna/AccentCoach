@@ -19,6 +19,8 @@ data class ClipEntity(
     val durationMs: Long,
     @ColumnInfo(name = "peaks_json")
     val peaksJson: String,
+    @ColumnInfo(name = "transcript", defaultValue = "")
+    val transcript: String = "",
     @ColumnInfo(name = "created_at")
     val createdAt: Long
 )

@@ -12,17 +12,17 @@
 * **Architecture**: Clean Architecture + MVVM with Unidirectional Data Flow (UDF), 100% offline with zero transcription
 * **Dependency Injection**: Manual DI via `AppContainer` with `DispatcherProvider` (zero reflection)
 * **UI Toolkit**: Single-Activity Jetpack Compose + Material 3 (System / Light / Dark + Dynamic Monet toggle on Android 12+) + Type-Safe Navigation (`@Serializable` routes)
-* **Local Persistence**: Room SQLite (`app_database` v2, non-destructive `MIGRATION_1_2`, KSP schema export to `app/schemas`)
-* **Preferences**: Jetpack DataStore (`ThemePreferences`: `theme_mode`, `dynamic_color`, `default_playback_speed`)
-* **Audio I/O**: Built-in Android SDK (`MediaExtractor`, `MediaCodec`, `AudioRecord`, `MediaPlayer` with `PlaybackParams`, Storage Access Framework) — zero extra libraries
+* **Local Persistence**: Room SQLite (`app_database` v3, non-destructive `MIGRATION_1_2` + `MIGRATION_2_3`, KSP schema export to `app/schemas`)
+* **Preferences**: Jetpack DataStore (`ThemePreferences`: `theme_mode`, `dynamic_color`, `default_playback_speed`, `gemini_voice_name`, `gemini_model_id`, `gemini_api_key_override`)
+* **Audio I/O & Optional TTS**: Built-in Android SDK (`MediaExtractor`, `MediaCodec`, `AudioRecord`, `MediaPlayer` with `PlaybackParams`, Storage Access Framework) plus zero-dependency RFC 6455 WebSocket client for Gemini Live TTS (`BidiGenerateContent`, ported from MasterMCQ) — zero extra libraries
 * **Testing**: JUnit 4, `kotlinx-coroutines-test`, Turbine, Compose UI Test
 
 ---
 
-## 2. Database & Schema Hierarchy (`app_database`, Version 2)
+## 2. Database & Schema Hierarchy (`app_database`, Version 3)
 
 * **`app_configs`** (v1 baseline, preserved): `config_key` (PK), `config_value`, `updated_at`
-* **`clips`** (added in `MIGRATION_1_2`): `id` (PK autoincrement), `title`, `source_name`, `file_path`, `duration_ms`, `peaks_json`, `created_at`
+* **`clips`** (added in `MIGRATION_1_2`, `transcript` added in `MIGRATION_2_3`): `id` (PK autoincrement), `title`, `source_name`, `file_path`, `duration_ms`, `peaks_json`, `transcript` (default `''`), `created_at`
 * **`attempts`** (added in `MIGRATION_1_2`): `id` (PK autoincrement), `clip_id` (FK -> `clips.id` ON DELETE CASCADE, indexed), `user_file_path`, `transplanted_file_path` (nullable), `melody_score`, `rhythm_score`, `sound_score`, `comparison_json`, `created_at`
 
 ---
@@ -50,9 +50,10 @@ com.toukirstudio.accentcoach/
 ├── AccentCoachApplication.kt
 ├── MainActivity.kt
 ├── data/
-│   ├── audio/            (AudioDecoder, AudioPlayer, AudioRecorder, ClipFileStore, MediaServiceImpls)
+│   ├── audio/            (AudioDecoder, AudioPlayer, AudioRecorder, ClipFileStore, GeminiClipGenerator, MediaServiceImpls)
 │   ├── local/            (AppDatabase v2, Migrations, DAOs, Entities)
 │   ├── preferences/      (ThemePreferences DataStore)
+│   ├── remote/gemini/    (WsFrameCodec, Rfc6455WebSocketClient, GeminiLiveAudioClient)
 │   └── repository/       (ClipRepositoryImpl, AttemptRepositoryImpl, ComparisonSerializer)
 ├── di/                   (AppContainer, DispatcherProvider, ViewModelFactoryHelper)
 ├── domain/
@@ -60,11 +61,11 @@ com.toukirstudio.accentcoach/
 │   ├── model/            (AudioModels, Clip, Attempt, ComparisonResult, ShadowMode)
 │   └── repository/       (ClipRepository, AttemptRepository, ClipImporter, PracticeAudioGateway)
 └── ui/
-    ├── common/           (ComparisonChart, WaveformComponents)
-    ├── library/          (LibraryScreen, LibraryCards, LibraryDialogs, LibraryViewModel)
+    ├── common/           (ComparisonChart, ComparisonChartDrawing, WaveformComponents)
+    ├── library/          (LibraryScreen, LibraryCards, LibraryDialogs, GenerateAudioDialog, LibraryViewModel)
     ├── navigation/       (AppNavigation: LibraryRoute, PracticeRoute, SettingsRoute)
-    ├── practice/         (PracticeScreen, PracticeControls, ComparisonCards, PracticeViewModel)
+    ├── practice/         (PracticeScreen, PracticeControls, PracticeUiState, ScriptTeleprompterCard, ReviewHeroCard, ComparisonCards, PracticeViewModel)
     ├── screens/          (Baseline MainScreen & MainViewModel retained for baseline tests)
-    ├── settings/         (SettingsScreen, SettingsViewModel)
+    ├── settings/         (SettingsScreen, GeminiSettingsCard, SettingsViewModel)
     └── theme/            (Color WCAG AAA/AA, Type, Theme with Monet + Light + Dark)
 ```

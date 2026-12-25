@@ -57,6 +57,10 @@ fun SettingsScreen(
         onThemeSelected = viewModel::onThemeSelected,
         onDynamicToggled = viewModel::onDynamicColorToggled,
         onSpeedSelected = viewModel::onDefaultSpeedSelected,
+        onModelSelected = viewModel::onGeminiModelSelected,
+        onVoiceSelected = viewModel::onGeminiVoiceSelected,
+        onApiKeySaved = viewModel::onGeminiApiKeySaved,
+        onApiKeyEdited = viewModel::clearApiKeySavedNotice,
         modifier = modifier
     )
 }
@@ -68,6 +72,10 @@ private fun SettingsContent(
     onThemeSelected: (ThemeMode) -> Unit,
     onDynamicToggled: (Boolean) -> Unit,
     onSpeedSelected: (Float) -> Unit,
+    onModelSelected: (String) -> Unit,
+    onVoiceSelected: (String) -> Unit,
+    onApiKeySaved: (String) -> Unit,
+    onApiKeyEdited: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -104,6 +112,16 @@ private fun SettingsContent(
             SpeedSettingsCard(
                 selectedSpeed = state.defaultPlaybackSpeed,
                 onSpeedSelected = onSpeedSelected
+            )
+            GeminiSettingsCard(
+                selectedModelId = state.geminiModelId,
+                selectedVoiceName = state.geminiVoiceName,
+                apiKeyOverride = state.geminiApiKeyOverride,
+                apiKeySavedNotice = state.apiKeySavedNotice,
+                onModelSelected = onModelSelected,
+                onVoiceSelected = onVoiceSelected,
+                onApiKeySaved = onApiKeySaved,
+                onApiKeyEdited = onApiKeyEdited
             )
             InfoCard(
                 icon = Icons.Default.ContentCut,

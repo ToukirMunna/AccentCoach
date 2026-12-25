@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Mic
@@ -46,17 +47,29 @@ import com.toukirstudio.accentcoach.ui.common.ScoreBadge
 @Composable
 fun LibraryHeroActions(
     isImporting: Boolean,
+    isGeneratingTts: Boolean,
     isRecording: Boolean,
     micAmplitude: Float,
+    onGenerateClick: () -> Unit,
     onImportClick: () -> Unit,
     onRecordClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val busy = isImporting || isGeneratingTts
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            onClick = onGenerateClick,
+            enabled = !busy && !isRecording,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.size(8.dp))
+            Text(stringResource(R.string.library_generate_tts))
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
+            OutlinedButton(
                 onClick = onImportClick,
-                enabled = !isImporting && !isRecording,
+                enabled = !busy && !isRecording,
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -65,35 +78,37 @@ fun LibraryHeroActions(
             }
             OutlinedButton(
                 onClick = onRecordClick,
-                enabled = !isImporting,
+                enabled = !busy,
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    stringResource(
-                        if (isRecording) R.string.library_stop_record else R.string.library_record_ref
-                    )
-                )
+                Text(stringResource(if (isRecording) R.string.library_stop_record else R.string.library_record_ref))
             }
         }
-        if (isImporting) {
+        HeroStatusBar(isImporting, isGeneratingTts, isRecording, micAmplitude)
+    }
+}
+
+@Composable
+private fun HeroStatusBar(
+    isImporting: Boolean,
+    isGeneratingTts: Boolean,
+    isRecording: Boolean,
+    micAmplitude: Float
+) {
+    when {
+        isGeneratingTts -> {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            Text(
-                text = stringResource(R.string.library_importing),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (isRecording) {
-            LinearProgressIndicator(
-                progress = { micAmplitude.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.status_recording),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Text(stringResource(R.string.library_generating_tts), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        isImporting -> {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.library_importing), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        isRecording -> {
+            LinearProgressIndicator(progress = { micAmplitude.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.status_recording), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

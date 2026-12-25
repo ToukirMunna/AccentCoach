@@ -82,6 +82,13 @@ fun PracticeScreen(
         viewModel = viewModel,
         modifier = modifier
     )
+    if (state.showScriptDialog && state.clip != null) {
+        EditScriptDialog(
+            initialText = state.clip?.transcript.orEmpty(),
+            onDismiss = viewModel::closeScriptDialog,
+            onSave = viewModel::saveTranscript
+        )
+    }
 }
 
 @Composable
@@ -113,8 +120,7 @@ private fun PracticeContent(
             )
         }
     ) { padding ->
-        val clip = state.clip
-        if (clip == null) {
+        if (state.clip == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.practice_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -133,11 +139,24 @@ private fun PracticeBody(
 ) {
     val clip = state.clip ?: return
     val comparison = state.activeComparison
+    val refActive = state.playingTag == "ref" || state.playingTag == "ref_guide"
+    val chartCursor = if (state.playingTag == "ref" || state.playingTag == "ab_ref" || state.playingTag == "golden") {
+        state.playbackProgress
+    } else null
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "script") {
+            ScriptTeleprompterCard(
+                transcript = clip.transcript,
+                highlightProgress = if (refActive) state.playbackProgress else 0f,
+                isActiveSpeech = refActive || state.status == PracticeStatus.RECORDING,
+                onEditClick = viewModel::openScriptDialog
+            )
+        }
         item(key = "ladder") {
             ShadowLadderCard(mode = state.shadowMode, onModeSelected = viewModel::setShadowMode)
         }
@@ -145,13 +164,14 @@ private fun PracticeBody(
             ReferenceTransportCard(
                 clip = clip, speed = state.speed, loopEnabled = state.loopEnabled,
                 playingTag = state.playingTag, progress = state.playbackProgress,
-                onPlayRef = viewModel::togglePlayReference, onToggleLoop = viewModel::toggleLoop,
-                onSpeedSelected = viewModel::setSpeed
+                onPlayRef = viewModel::togglePlayReference, onSeek = viewModel::seekAndPlayReference,
+                onToggleLoop = viewModel::toggleLoop, onSpeedSelected = viewModel::setSpeed
             )
         }
         item(key = "record") {
             RecordActionCard(
-                status = state.status, micAmplitude = state.micAmplitude,
+                status = state.status, micHistory = state.micHistory,
+                recordingElapsedMs = state.recordingElapsedMs,
                 hasAttempt = state.activeAttempt != null,
                 hasTransplanted = state.activeAttempt?.transplantedFilePath != null,
                 playingTag = state.playingTag, onRecordToggle = onRecordToggle,
@@ -160,29 +180,38 @@ private fun PracticeBody(
             )
         }
         if (comparison == null) {
-            item(key = "prompt") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        stringResource(R.string.practice_prompt_record),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            }
+            item(key = "prompt") { PromptCard() }
         } else {
-            item(key = "scores") { ScoreSummaryRow(comparison) }
-            item(key = "chart") { ComparisonChartCard(comparison, onSegmentTapped = viewModel::playMismatchAB) }
+            item(key = "hero_review") { ReviewHeroCard(comparison, state.previousAttemptDelta) }
+            item(key = "chart") {
+                ComparisonChartCard(comparison, playbackCursor = chartCursor, onSegmentTapped = viewModel::playMismatchAB)
+            }
             item(key = "rhythm") { RhythmContrastCard(comparison.rhythm) }
             item(key = "mismatches") { MismatchListSection(comparison.mismatches, onMismatchTap = viewModel::playMismatchAB) }
             item(key = "history") {
-                AttemptHistorySection(state.attempts, state.activeAttempt?.id, onSelectAttempt = viewModel::selectAttempt)
+                AttemptHistorySection(
+                    state.attempts, state.activeAttempt?.id,
+                    onSelectAttempt = viewModel::selectAttempt,
+                    onDeleteActive = viewModel::deleteActiveAttempt
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun PromptCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Text(
+            stringResource(R.string.practice_prompt_record),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp)
+        )
     }
 }

@@ -27,6 +27,9 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val geminiKey = localPropsProvider.orNull?.getProperty("GEMINI_API_KEY")?.trim().orEmpty()
+        val escapedGeminiKey = geminiKey.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "GEMINI_API_KEY", "\"$escapedGeminiKey\"")
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -73,6 +76,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

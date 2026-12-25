@@ -14,9 +14,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -199,11 +203,21 @@ private fun MismatchChipCard(seg: MismatchSegment, onClick: () -> Unit) {
 fun AttemptHistorySection(
     attempts: List<Attempt>,
     activeAttemptId: Long?,
-    onSelectAttempt: (Attempt) -> Unit
+    onSelectAttempt: (Attempt) -> Unit,
+    onDeleteActive: () -> Unit
 ) {
-    if (attempts.size <= 1) return
+    if (attempts.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.history_title), style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(stringResource(R.string.history_title), style = MaterialTheme.typography.titleSmall)
+            IconButton(onClick = onDeleteActive) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete_take), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(items = attempts, key = { _, a -> a.id }) { idx, attempt ->
                 val number = attempts.size - idx

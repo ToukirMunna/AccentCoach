@@ -2,14 +2,20 @@ package com.toukirstudio.accentcoach.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.toukirstudio.accentcoach.data.preferences.ThemePreferences
 import com.toukirstudio.accentcoach.domain.model.Clip
+import com.toukirstudio.accentcoach.domain.model.GeminiTtsModel
+import com.toukirstudio.accentcoach.domain.model.GeminiTtsVoice
+import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
 import com.toukirstudio.accentcoach.domain.repository.ClipImporter
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
+import com.toukirstudio.accentcoach.domain.repository.TtsClipGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -22,6 +28,9 @@ sealed interface LibraryBanner {
 data class LibraryUiState(
     val clips: List<Clip> = emptyList(),
     val isImporting: Boolean = false,
+    val isGeneratingTts: Boolean = false,
+    val showGenerateDialog: Boolean = false,
+    val defaultGeminiVoice: String = GeminiTtsVoice.DEFAULT_VOICE_NAME,
     val isRecordingRef: Boolean = false,
     val micAmplitude: Float = 0f,
     val banner: LibraryBanner? = null,
@@ -32,7 +41,9 @@ data class LibraryUiState(
 class LibraryViewModel(
     private val clipRepository: ClipRepository,
     private val clipImporter: ClipImporter,
-    private val audioGateway: PracticeAudioGateway
+    private val audioGateway: PracticeAudioGateway,
+    private val ttsClipGenerator: TtsClipGenerator,
+    private val themePreferences: ThemePreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -47,6 +58,41 @@ class LibraryViewModel(
         viewModelScope.launch {
             audioGateway.micAmplitude.collect { amp ->
                 _uiState.update { it.copy(micAmplitude = amp) }
+            }
+        }
+        viewModelScope.launch {
+            themePreferences.geminiVoiceName.collect { voice ->
+                _uiState.update { it.copy(defaultGeminiVoice = voice) }
+            }
+        }
+    }
+
+    fun openGenerateDialog() = _uiState.update { it.copy(showGenerateDialog = true, banner = null) }
+    fun closeGenerateDialog() = _uiState.update { it.copy(showGenerateDialog = false) }
+
+    fun generateTtsClip(
+        text: String,
+        voiceName: String,
+        style: TtsSpeakingStyle,
+        sourceLabel: String,
+        onCreated: (Long) -> Unit
+    ) {
+        if (_uiState.value.isGeneratingTts) return
+        _uiState.update { it.copy(showGenerateDialog = false, isGeneratingTts = true, banner = null) }
+        viewModelScope.launch {
+            runCatching {
+                val modelId = themePreferences.geminiModelId.first().ifBlank { GeminiTtsModel.DEFAULT_MODEL_ID }
+                ttsClipGenerator.generateClip(text, voiceName, modelId, style, sourceLabel)
+            }.onSuccess { clipId ->
+                _uiState.update { it.copy(isGeneratingTts = false) }
+                onCreated(clipId)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isGeneratingTts = false,
+                        banner = LibraryBanner.Error(err.message ?: "TTS failed")
+                    )
+                }
             }
         }
     }

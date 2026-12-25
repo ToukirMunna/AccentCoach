@@ -7,9 +7,12 @@ import com.toukirstudio.accentcoach.data.audio.AudioPlayer
 import com.toukirstudio.accentcoach.data.audio.AudioRecorder
 import com.toukirstudio.accentcoach.data.audio.ClipFileStore
 import com.toukirstudio.accentcoach.data.audio.ClipImporterImpl
+import com.toukirstudio.accentcoach.data.audio.GeminiClipGenerator
 import com.toukirstudio.accentcoach.data.audio.PracticeAudioGatewayImpl
+import com.toukirstudio.accentcoach.data.remote.gemini.GeminiLiveAudioClient
 import com.toukirstudio.accentcoach.data.local.AppDatabase
 import com.toukirstudio.accentcoach.data.local.MIGRATION_1_2
+import com.toukirstudio.accentcoach.data.local.MIGRATION_2_3
 import com.toukirstudio.accentcoach.data.local.dao.AppConfigDao
 import com.toukirstudio.accentcoach.data.local.dao.AttemptDao
 import com.toukirstudio.accentcoach.data.local.dao.ClipDao
@@ -21,6 +24,7 @@ import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
 import com.toukirstudio.accentcoach.domain.repository.ClipImporter
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
+import com.toukirstudio.accentcoach.domain.repository.TtsClipGenerator
 
 /**
  * Manual dependency injection container.
@@ -38,7 +42,7 @@ class AppContainer(private val context: Context) {
             AppDatabase::class.java,
             "app_database"
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 
@@ -73,5 +77,18 @@ class AppContainer(private val context: Context) {
 
     val practiceAudioGateway: PracticeAudioGateway by lazy {
         PracticeAudioGatewayImpl(audioPlayer, audioRecorder, clipFileStore)
+    }
+
+    // === Gemini Live TTS ===
+    val geminiLiveAudioClient: GeminiLiveAudioClient by lazy { GeminiLiveAudioClient() }
+
+    val ttsClipGenerator: TtsClipGenerator by lazy {
+        GeminiClipGenerator(
+            geminiClient = geminiLiveAudioClient,
+            themePreferences = themePreferences,
+            fileStore = clipFileStore,
+            clipRepository = clipRepository,
+            dispatchers = dispatchers
+        )
     }
 }

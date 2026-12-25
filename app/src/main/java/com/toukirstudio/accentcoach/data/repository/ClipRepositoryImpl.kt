@@ -31,6 +31,7 @@ class ClipRepositoryImpl(
                     filePath = entity.filePath,
                     durationMs = entity.durationMs,
                     waveformPeaks = ComparisonSerializer.decodePeaks(entity.peaksJson),
+                    transcript = entity.transcript,
                     attemptCount = list.size,
                     bestMelodyScore = list.maxOfOrNull { it.melodyScore },
                     bestRhythmScore = list.maxOfOrNull { it.rhythmScore },
@@ -50,6 +51,7 @@ class ClipRepositoryImpl(
                     filePath = it.filePath,
                     durationMs = it.durationMs,
                     waveformPeaks = ComparisonSerializer.decodePeaks(it.peaksJson),
+                    transcript = it.transcript,
                     attemptCount = attempts.size,
                     bestMelodyScore = attempts.maxOfOrNull { a -> a.melodyScore },
                     bestRhythmScore = attempts.maxOfOrNull { a -> a.rhythmScore },
@@ -69,6 +71,7 @@ class ClipRepositoryImpl(
             filePath = entity.filePath,
             durationMs = entity.durationMs,
             waveformPeaks = ComparisonSerializer.decodePeaks(entity.peaksJson),
+            transcript = entity.transcript,
             attemptCount = attempts.size,
             bestMelodyScore = attempts.maxOfOrNull { it.melodyScore },
             bestRhythmScore = attempts.maxOfOrNull { it.rhythmScore },
@@ -82,7 +85,8 @@ class ClipRepositoryImpl(
         sourceName: String,
         filePath: String,
         durationMs: Long,
-        waveformPeaks: List<Float>
+        waveformPeaks: List<Float>,
+        transcript: String
     ): Long = withContext(dispatchers.io) {
         clipDao.insert(
             ClipEntity(
@@ -91,10 +95,16 @@ class ClipRepositoryImpl(
                 filePath = filePath,
                 durationMs = durationMs,
                 peaksJson = ComparisonSerializer.encodePeaks(waveformPeaks),
+                transcript = transcript.trim(),
                 createdAt = System.currentTimeMillis()
             )
         )
     }
+
+    override suspend fun updateTranscript(clipId: Long, transcript: String) =
+        withContext(dispatchers.io) {
+            clipDao.updateTranscript(clipId, transcript.trim())
+        }
 
     override suspend fun renameClip(clipId: Long, newTitle: String) = withContext(dispatchers.io) {
         val cleaned = newTitle.trim()

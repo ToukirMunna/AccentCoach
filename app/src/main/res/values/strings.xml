@@ -28,8 +28,14 @@
     <string name="dynamic_monet_subtitle">Adapt palette to wallpaper on Android 12+</string>
     <string name="default_speed_title">Default Playback Speed</string>
     <string name="speed_chip_format">%.2fx</string>
-    <string name="offline_privacy_title">Offline Signal Processing</string>
-    <string name="offline_privacy_body">All audio decoding, pitch tracking, Dynamic Time Warping, rhythm scoring, and melody transplantation run locally on your device. Zero speech transcription and zero cloud uploads.</string>
+    <string name="offline_privacy_title">Local Analysis + Optional Gemini TTS</string>
+    <string name="offline_privacy_body">All audio decoding, pitch tracking, Dynamic Time Warping, rhythm scoring, and melody transplantation run locally on your device with zero transcription. Internet is used only when you generate a reference clip with Gemini Live TTS.</string>
+    <string name="gemini_settings_title">Gemini Live TTS</string>
+    <string name="gemini_model_label">Model</string>
+    <string name="gemini_voice_label">Default American Voice</string>
+    <string name="gemini_api_key_label">Custom API Key (Optional)</string>
+    <string name="gemini_api_key_hint">Leave blank to use local build key</string>
+    <string name="gemini_api_key_saved">API key updated</string>
     <string name="auto_slice_info_title">Smart Podcast Auto-Slicing</string>
     <string name="auto_slice_info_body">Imported audio longer than 15 seconds is automatically sliced at natural pauses into 3 to 15 second shadowing phrases.</string>
 
@@ -58,6 +64,19 @@
     <string name="library_error_permission">Microphone permission is required to record a clip.</string>
     <string name="library_error_generic">Could not process audio: %1$s</string>
     <string name="library_more_actions">Clip actions</string>
+    <string name="library_generate_tts">Generate AI Audio</string>
+    <string name="library_generating_tts">Generating American accent audio…</string>
+    <string name="library_tts_source_label">Gemini TTS</string>
+    <string name="tts_dialog_title">Generate Shadow Clip</string>
+    <string name="tts_text_hint">Type or paste English sentence to shadow</string>
+    <string name="tts_sample_prompt">For example: I was gonna grab a cup of coffee, but it started pouring rain.</string>
+    <string name="tts_voice_label">Voice</string>
+    <string name="tts_style_label">Delivery Style</string>
+    <string name="tts_style_natural">Natural</string>
+    <string name="tts_style_slow">Slow &amp; Clear</string>
+    <string name="tts_style_expressive">Expressive</string>
+    <string name="tts_action_generate">Generate</string>
+    <string name="tts_error_empty">Enter a sentence or phrase first.</string>
 
     <!-- Practice / Shadowing Studio -->
     <string name="practice_title">Shadow Studio</string>
@@ -114,4 +133,24 @@
     <string name="history_take_format">Take #%1$d</string>
     <string name="practice_prompt_record">Listen to the clip above, then record your take to compare pitch, stress timing, and sound shape.</string>
     <string name="permission_record_denied">Allow microphone access to record your shadowing take.</string>
+    <string name="script_card_title">Spoken Script</string>
+    <string name="script_empty_hint">No script saved for this clip. Tap Edit to paste the spoken text so you can read while recording.</string>
+    <string name="script_action_edit">Edit script</string>
+    <string name="script_action_add">Add Script</string>
+    <string name="script_dialog_title">Edit Spoken Script</string>
+    <string name="script_dialog_hint">Exact text spoken in this clip</string>
+    <string name="recording_elapsed_format">Listening · %1$.1fs</string>
+    <string name="playback_time_format">%1$.1fs / %2$.1fs</string>
+    <string name="review_overall_title">Overall Match</string>
+    <string name="review_delta_up">+%1$d%% vs prev</string>
+    <string name="review_delta_down">%1$d%% vs prev</string>
+    <string name="review_delta_same">Same as prev</string>
+    <string name="review_verdict_great">Strong match! Try 1.15x speed or Shadow mode.</string>
+    <string name="review_verdict_melody">Good take. Focus on widening your pitch rises and drops.</string>
+    <string name="review_verdict_rhythm">Focus on rhythm: shorten unstressed syllables and stretch key beats.</string>
+    <string name="review_verdict_sound">Melody and rhythm look solid. Repeat highlighted regions for clearer vowels.</string>
+    <string name="chart_axis_high">High</string>
+    <string name="chart_axis_mid">Mid</string>
+    <string name="chart_axis_low">Low</string>
+    <string name="action_delete_take">Delete take</string>
 </resources>

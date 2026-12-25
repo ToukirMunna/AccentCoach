@@ -29,13 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -52,7 +46,8 @@ enum class ChartMode {
 fun ComparisonChartCard(
     comparison: ComparisonResult,
     onSegmentTapped: (MismatchSegment) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playbackCursor: Float? = null
 ) {
     var mode by remember { mutableStateOf(ChartMode.PITCH) }
     val titleRes = if (mode == ChartMode.PITCH) R.string.chart_title_pitch else R.string.chart_title_energy
@@ -66,14 +61,45 @@ fun ComparisonChartCard(
         Column(modifier = Modifier.padding(16.dp)) {
             ChartHeaderRow(titleRes = titleRes, mode = mode, onModeSelected = { mode = it })
             Spacer(modifier = Modifier.height(10.dp))
-            ChartCanvas(
+            ChartWithAxis(
                 comparison = comparison,
                 mode = mode,
+                playbackCursor = playbackCursor,
                 onSegmentTapped = onSegmentTapped
             )
             Spacer(modifier = Modifier.height(10.dp))
             ChartLegendAndHint()
         }
+    }
+}
+
+@Composable
+private fun ChartWithAxis(
+    comparison: ComparisonResult,
+    mode: ChartMode,
+    playbackCursor: Float?,
+    onSegmentTapped: (MismatchSegment) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Column(
+            modifier = Modifier.height(176.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(stringResource(R.string.chart_axis_high), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.chart_axis_mid), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.chart_axis_low), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ChartCanvas(
+            comparison = comparison,
+            mode = mode,
+            playbackCursor = playbackCursor,
+            onSegmentTapped = onSegmentTapped,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -112,16 +138,18 @@ private fun ChartHeaderRow(
 private fun ChartCanvas(
     comparison: ComparisonResult,
     mode: ChartMode,
-    onSegmentTapped: (MismatchSegment) -> Unit
+    playbackCursor: Float?,
+    onSegmentTapped: (MismatchSegment) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val refColor = MaterialTheme.colorScheme.primary
     val userColor = MaterialTheme.colorScheme.secondary
     val mismatchFill = MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val cursorColor = MaterialTheme.colorScheme.tertiary
 
     Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .height(176.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
             .pointerInput(comparison.mismatches) {
@@ -141,6 +169,10 @@ private fun ChartCanvas(
         } else {
             drawEnergyCurve(comparison.refEnergyCurve, refColor, strokeDp = 3f)
             drawEnergyCurve(comparison.userEnergyCurveAligned, userColor, strokeDp = 2.6f)
+        }
+        playbackCursor?.takeIf { it > 0f }?.let { frac ->
+            val x = frac.coerceIn(0f, 1f) * size.width
+            drawLine(cursorColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.5.dp.toPx())
         }
     }
 }
@@ -171,74 +203,4 @@ private fun LegendDot(color: Color, label: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-private fun DrawScope.drawGridAndMismatches(
-    mismatches: List<MismatchSegment>,
-    gridColor: Color,
-    mismatchFill: Color
-) {
-    val midY = size.height / 2f
-    drawLine(gridColor, Offset(0f, midY), Offset(size.width, midY), strokeWidth = 1.5f)
-    drawLine(gridColor, Offset(0f, size.height * 0.25f), Offset(size.width, size.height * 0.25f), strokeWidth = 1f)
-    drawLine(gridColor, Offset(0f, size.height * 0.75f), Offset(size.width, size.height * 0.75f), strokeWidth = 1f)
-
-    mismatches.forEach { seg ->
-        val left = (seg.refStartFrac * size.width).coerceIn(0f, size.width)
-        val right = (seg.refEndFrac * size.width).coerceIn(left, size.width)
-        drawRect(
-            color = mismatchFill,
-            topLeft = Offset(left, 0f),
-            size = Size(right - left, size.height)
-        )
-    }
-}
-
-private fun DrawScope.drawNullableCurve(values: List<Float?>, color: Color, strokeDp: Float) {
-    if (values.size < 2) return
-    val padY = 16.dp.toPx()
-    val usableH = (size.height - padY * 2f).coerceAtLeast(10f)
-    val path = Path()
-    var drawing = false
-    val lastIdx = (values.size - 1).coerceAtLeast(1)
-
-    values.forEachIndexed { idx, v ->
-        if (v == null) {
-            drawing = false
-        } else {
-            val x = (idx.toFloat() / lastIdx) * size.width
-            val norm = ((v.coerceIn(-2.5f, 2.5f) + 2.5f) / 5f)
-            val y = padY + (1f - norm) * usableH
-            if (!drawing) {
-                path.moveTo(x, y)
-                drawing = true
-            } else {
-                path.lineTo(x, y)
-            }
-        }
-    }
-    drawPath(
-        path = path,
-        color = color,
-        style = Stroke(width = strokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-}
-
-private fun DrawScope.drawEnergyCurve(values: List<Float>, color: Color, strokeDp: Float) {
-    if (values.size < 2) return
-    val padY = 14.dp.toPx()
-    val usableH = (size.height - padY * 2f).coerceAtLeast(10f)
-    val path = Path()
-    val lastIdx = (values.size - 1).coerceAtLeast(1)
-
-    values.forEachIndexed { idx, v ->
-        val x = (idx.toFloat() / lastIdx) * size.width
-        val y = padY + (1f - v.coerceIn(0f, 1f)) * usableH
-        if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    drawPath(
-        path = path,
-        color = color,
-        style = Stroke(width = strokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
 }

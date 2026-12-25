@@ -13,9 +13,11 @@ interface ClipRepository {
         sourceName: String,
         filePath: String,
         durationMs: Long,
-        waveformPeaks: List<Float>
+        waveformPeaks: List<Float>,
+        transcript: String = ""
     ): Long
     suspend fun renameClip(clipId: Long, newTitle: String)
+    suspend fun updateTranscript(clipId: Long, transcript: String)
     suspend fun deleteClip(clipId: Long)
 }
 

@@ -46,6 +46,7 @@ data class Clip(
     val filePath: String,
     val durationMs: Long,
     val waveformPeaks: List<Float>,
+    val transcript: String = "",
     val attemptCount: Int = 0,
     val bestMelodyScore: Int? = null,
     val bestRhythmScore: Int? = null,

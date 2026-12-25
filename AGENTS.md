@@ -12,7 +12,7 @@
   `<Summary of changes in a few sentences.>`
 
 ### 3. Git & GitHub Protocol
-- Automatic Commits & Pushes: Commit after each completed phase (after updating `LOGS.md` so it is included in the commit). Run `git push` only when a git remote is configured (`git remote` is non-empty); never fail or loop when running local-only.
+- Automatic Commits & Pushes: Always run `git add` (only task-relevant files, preserving pre-existing user changes), `git commit`, and `git push` automatically every time you finish an implemented change or fix (after updating `LOGS.md` so it is included in the commit).
 - Author: `Toukir Munna <toukirahmhedmunna@gmail.com>`, default branch: `main`.
 
 ### 4. Architecture & Line Ceilings

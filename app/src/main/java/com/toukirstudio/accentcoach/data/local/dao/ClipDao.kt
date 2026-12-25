@@ -25,6 +25,9 @@ interface ClipDao {
     @Query("UPDATE clips SET title = :title WHERE id = :id")
     suspend fun rename(id: Long, title: String)
 
+    @Query("UPDATE clips SET transcript = :transcript WHERE id = :id")
+    suspend fun updateTranscript(id: Long, transcript: String)
+
     @Query("DELETE FROM clips WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
