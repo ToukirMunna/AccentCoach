@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -37,9 +37,14 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystoreFile = rootProject.layout.projectDirectory.file("release-key-TKR.jks").asFile
+            val localProps = localPropsProvider.orNull
+            val configuredPath = localProps?.getProperty("RELEASE_STORE_FILE")?.trim().orEmpty()
+            val keystoreFile = if (configuredPath.isNotEmpty()) {
+                file(configuredPath)
+            } else {
+                rootProject.layout.projectDirectory.file("release-key-TKR.jks").asFile
+            }
             if (keystoreFile.exists()) {
-                val localProps = localPropsProvider.orNull
                 storeFile = keystoreFile
                 storePassword = localProps?.getProperty("RELEASE_STORE_PASSWORD").orEmpty()
                 keyAlias = localProps?.getProperty("RELEASE_KEY_ALIAS").orEmpty()
@@ -52,8 +57,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            val keystoreFile = rootProject.layout.projectDirectory.file("release-key-TKR.jks").asFile
-            signingConfig = if (keystoreFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigning.storeFile?.exists() == true) releaseSigning else signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -71,8 +76,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-
-
 
     buildFeatures {
         compose = true
