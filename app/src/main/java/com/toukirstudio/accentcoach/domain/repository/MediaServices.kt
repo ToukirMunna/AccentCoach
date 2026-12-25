@@ -1,8 +1,10 @@
 package com.toukirstudio.accentcoach.domain.repository
 
+import com.toukirstudio.accentcoach.domain.model.AcousticTelemetry
 import com.toukirstudio.accentcoach.domain.model.AiCritique
 import com.toukirstudio.accentcoach.domain.model.AudioBuffer
 import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
+import com.toukirstudio.accentcoach.domain.model.WeakArea
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
@@ -81,5 +83,17 @@ interface TtsClipGenerator {
  * Android-free boundary for optional Gemini multimodal audio-to-audio critique.
  */
 interface AccentCritiqueGateway {
-    suspend fun critique(refPath: String, userPath: String, transcript: String): AiCritique
+    suspend fun critique(
+        refPath: String,
+        userPath: String,
+        transcript: String,
+        telemetry: AcousticTelemetry? = null
+    ): AiCritique
+}
+
+/**
+ * Android-free boundary for generating targeted American English practice sentences for a weak area.
+ */
+interface WeakPointDrillGateway {
+    suspend fun generateDrillText(area: WeakArea, recentExamples: List<String>): String
 }

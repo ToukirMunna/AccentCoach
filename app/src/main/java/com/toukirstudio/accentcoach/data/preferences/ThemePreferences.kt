@@ -1,4 +1,4 @@
-﻿package com.toukirstudio.accentcoach.data.preferences
+package com.toukirstudio.accentcoach.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -34,7 +34,7 @@ enum class ThemeMode {
 }
 
 /**
- * Contract for managing user theme preferences.
+ * Contract for managing user theme and coaching preferences.
  */
 interface ThemePreferences {
     val themeMode: Flow<ThemeMode>
@@ -64,6 +64,11 @@ interface ThemePreferences {
         get() = flowOf("")
 
     suspend fun setGeminiApiKeyOverride(apiKey: String) {}
+
+    val autoAiCritique: Flow<Boolean>
+        get() = flowOf(false)
+
+    suspend fun setAutoAiCritique(enabled: Boolean) {}
 }
 
 /**
@@ -81,106 +86,63 @@ class ThemePreferencesImpl(
         val GEMINI_VOICE = stringPreferencesKey("gemini_voice_name")
         val GEMINI_MODEL = stringPreferencesKey("gemini_model_id")
         val GEMINI_API_KEY_OVERRIDE = stringPreferencesKey("gemini_api_key_override")
+        val AUTO_AI_CRITIQUE = booleanPreferencesKey("auto_ai_critique")
     }
 
-    override val themeMode: Flow<ThemeMode> = context.themeDataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
-        }
-        .map { preferences ->
-            val stored = preferences[Keys.THEME_MODE]
-            when (stored) {
-                ThemeMode.LIGHT.name -> ThemeMode.LIGHT
-                ThemeMode.DARK.name -> ThemeMode.DARK
-                else -> ThemeMode.SYSTEM
-            }
-        }
-        .flowOn(dispatchers.io)
+    private fun <T> readPref(mapper: (Preferences) -> T): Flow<T> =
+        context.themeDataStore.data
+            .catch { ex -> if (ex is IOException) emit(emptyPreferences()) else throw ex }
+            .map(mapper)
+            .flowOn(dispatchers.io)
 
-    override val dynamicColor: Flow<Boolean> = context.themeDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences -> preferences[Keys.DYNAMIC_COLOR] ?: false }
-        .flowOn(dispatchers.io)
-
-    override val defaultPlaybackSpeed: Flow<Float> = context.themeDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences -> preferences[Keys.DEFAULT_SPEED] ?: 1.0f }
-        .flowOn(dispatchers.io)
-
-    override val geminiVoiceName: Flow<String> = context.themeDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences -> preferences[Keys.GEMINI_VOICE] ?: GeminiTtsVoice.DEFAULT_VOICE_NAME }
-        .flowOn(dispatchers.io)
-
-    override val geminiModelId: Flow<String> = context.themeDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences -> preferences[Keys.GEMINI_MODEL] ?: GeminiTtsModel.DEFAULT_MODEL_ID }
-        .flowOn(dispatchers.io)
-
-    override val geminiApiKeyOverride: Flow<String> = context.themeDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences -> preferences[Keys.GEMINI_API_KEY_OVERRIDE] ?: "" }
-        .flowOn(dispatchers.io)
-
-    override suspend fun setThemeMode(mode: ThemeMode) {
-        withContext(dispatchers.io) {
-            context.themeDataStore.edit { preferences ->
-                preferences[Keys.THEME_MODE] = mode.name
-            }
+    override val themeMode: Flow<ThemeMode> = readPref { prefs ->
+        when (prefs[Keys.THEME_MODE]) {
+            ThemeMode.LIGHT.name -> ThemeMode.LIGHT
+            ThemeMode.DARK.name -> ThemeMode.DARK
+            else -> ThemeMode.SYSTEM
         }
     }
 
-    override suspend fun setDynamicColor(enabled: Boolean) {
-        withContext(dispatchers.io) {
-            context.themeDataStore.edit { preferences ->
-                preferences[Keys.DYNAMIC_COLOR] = enabled
-            }
-        }
+    override val dynamicColor: Flow<Boolean> = readPref { it[Keys.DYNAMIC_COLOR] ?: false }
+
+    override val defaultPlaybackSpeed: Flow<Float> = readPref { it[Keys.DEFAULT_SPEED] ?: 1.0f }
+
+    override val geminiVoiceName: Flow<String> = readPref {
+        it[Keys.GEMINI_VOICE] ?: GeminiTtsVoice.DEFAULT_VOICE_NAME
     }
 
-    override suspend fun setDefaultPlaybackSpeed(speed: Float) {
-        withContext(dispatchers.io) {
-            context.themeDataStore.edit { preferences ->
-                preferences[Keys.DEFAULT_SPEED] = speed.coerceIn(0.6f, 1.25f)
-            }
-        }
+    override val geminiModelId: Flow<String> = readPref {
+        it[Keys.GEMINI_MODEL] ?: GeminiTtsModel.DEFAULT_MODEL_ID
     }
 
-    override suspend fun setGeminiVoiceName(voiceName: String) {
-        withContext(dispatchers.io) {
-            context.themeDataStore.edit { preferences ->
-                preferences[Keys.GEMINI_VOICE] = voiceName
-            }
-        }
+    override val geminiApiKeyOverride: Flow<String> = readPref {
+        it[Keys.GEMINI_API_KEY_OVERRIDE] ?: ""
     }
 
-    override suspend fun setGeminiModelId(modelId: String) {
-        withContext(dispatchers.io) {
-            context.themeDataStore.edit { preferences ->
-                preferences[Keys.GEMINI_MODEL] = modelId
-            }
-        }
-    }
+    override val autoAiCritique: Flow<Boolean> = readPref { it[Keys.AUTO_AI_CRITIQUE] ?: false }
 
-    override suspend fun setGeminiApiKeyOverride(apiKey: String) {
+    override suspend fun setThemeMode(mode: ThemeMode) = editPref { it[Keys.THEME_MODE] = mode.name }
+
+    override suspend fun setDynamicColor(enabled: Boolean) = editPref { it[Keys.DYNAMIC_COLOR] = enabled }
+
+    override suspend fun setDefaultPlaybackSpeed(speed: Float) =
+        editPref { it[Keys.DEFAULT_SPEED] = speed.coerceIn(0.6f, 1.25f) }
+
+    override suspend fun setGeminiVoiceName(voiceName: String) =
+        editPref { it[Keys.GEMINI_VOICE] = voiceName }
+
+    override suspend fun setGeminiModelId(modelId: String) =
+        editPref { it[Keys.GEMINI_MODEL] = modelId }
+
+    override suspend fun setGeminiApiKeyOverride(apiKey: String) =
+        editPref { it[Keys.GEMINI_API_KEY_OVERRIDE] = apiKey.trim() }
+
+    override suspend fun setAutoAiCritique(enabled: Boolean) =
+        editPref { it[Keys.AUTO_AI_CRITIQUE] = enabled }
+
+    private suspend fun editPref(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         withContext(dispatchers.io) {
-            context.themeDataStore.edit { preferences ->
-                preferences[Keys.GEMINI_API_KEY_OVERRIDE] = apiKey.trim()
-            }
+            context.themeDataStore.edit(block)
         }
     }
 }

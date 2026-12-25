@@ -1,38 +1,48 @@
 package com.toukirstudio.accentcoach.data.remote.gemini
 
 import android.util.Base64
-import com.toukirstudio.accentcoach.BuildConfig
+import com.toukirstudio.accentcoach.domain.model.AcousticTelemetry
 import com.toukirstudio.accentcoach.domain.model.AiCritique
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
+import com.toukirstudio.accentcoach.domain.model.WeakArea
+import com.toukirstudio.accentcoach.domain.model.WordFeedback
+import com.toukirstudio.accentcoach.domain.model.WordRating
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 @Serializable
+private data class WordFeedbackDto(
+    val word: String = "",
+    val rating: String = "GOOD",
+    val heardAs: String = "",
+    val americanTarget: String = "",
+    val mouthTip: String = "",
+    val weakArea: String = ""
+)
+
+@Serializable
 private data class CritiqueDto(
     val wordsMatched: Boolean = false,
     val detectedIssue: String = "",
+    val heardTranscript: String = "",
     val accentScore: Int = 0,
     val intonationScore: Int = 0,
     val rhythmScore: Int = 0,
     val soundScore: Int = 0,
     val summary: String = "",
-    val fixes: List<String> = emptyList()
+    val fixes: List<String> = emptyList(),
+    val wordFeedback: List<WordFeedbackDto> = emptyList(),
+    val weakAreas: List<String> = emptyList(),
+    val physicalDrills: List<String> = emptyList()
 )
 
 /**
  * Direct audio-to-audio General American accent critique via Gemini REST API.
- * Compares Reference WAV vs. User WAV using inline base64 data (zero extra deps).
+ * Grounded with offline DSP telemetry and strict evidence-only word-level coaching.
  */
 class GeminiCritiqueClient {
 
@@ -42,67 +52,57 @@ class GeminiCritiqueClient {
         refWavBytes: ByteArray,
         userWavBytes: ByteArray,
         transcript: String,
+        telemetry: AcousticTelemetry?,
         apiKeyOverride: String?
     ): AiCritique {
-        val activeKey = apiKeyOverride?.trim()?.takeIf { it.isNotEmpty() }
-            ?: BuildConfig.GEMINI_API_KEY.trim().takeIf { it.isNotEmpty() }
-            ?: throw IllegalStateException("Missing Gemini API key. Add GEMINI_API_KEY in local.properties or Settings.")
-
-        val payload = buildPayload(refWavBytes, userWavBytes, transcript)
-        val rawText = try {
-            postGenerateContent(PRIMARY_MODEL, activeKey, payload)
-        } catch (ex: HttpStatusException) {
-            if (ex.code == 404) {
-                postGenerateContent(FALLBACK_MODEL, activeKey, payload)
-            } else {
-                throw ex
-            }
-        }
+        val activeKey = GeminiRestTransport.resolveApiKey(apiKeyOverride)
+        val payload = buildPayload(refWavBytes, userWavBytes, transcript, telemetry)
+        val rawText = GeminiRestTransport.postWithFallback(activeKey, payload)
         return parseCritique(rawText)
     }
 
-    private fun postGenerateContent(model: String, apiKey: String, payload: String): String {
-        val endpoint = "$BASE_URL/$model:generateContent?key=$apiKey"
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 20_000
-            readTimeout = 45_000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        }
-        return try {
-            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.use {
-                BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
-            }.orEmpty()
-            if (code !in 200..299) {
-                val msg = runCatching {
-                    json.parseToJsonElement(body).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
-                }.getOrNull() ?: "HTTP $code"
-                throw HttpStatusException(code, msg)
-            }
-            extractText(body) ?: error("Gemini returned an empty critique")
-        } finally {
-            conn.disconnect()
+    internal fun buildPrompt(transcript: String, telemetry: AcousticTelemetry?): String {
+        val allowedTags = WeakArea.entries.joinToString(", ") { it.key }
+        val scriptHint = if (transcript.isNotBlank()) "Target script: \"$transcript\". " else ""
+        val telemetryHint = telemetry?.let { t ->
+            String.format(
+                Locale.US,
+                "Measured acoustic telemetry (use to anchor rhythm/pace): pace=%.2fx of reference, " +
+                    "timing swing nPVI=%.0f vs ref %.0f, stress contrast=%.2f vs ref %.2f, " +
+                    "DSP melody=%d%%, DSP rhythm=%d%%, offTargetFlag=%b. ",
+                t.speechRateRatio, t.userNpvi, t.refNpvi,
+                t.userStressContrast, t.refStressContrast,
+                t.melodyScore, t.rhythmScore, t.isOffTarget
+            )
+        }.orEmpty()
+        return buildString {
+            append("You are a strict, realistic General American English accent coach. ")
+            append("Audio 1 is the native General American reference. Audio 2 is the learner shadowing Audio 1. ")
+            append(scriptHint)
+            append(telemetryHint)
+            append("STEP 1: Transcribe what Audio 2 actually says into heardTranscript and check if it matches Audio 1's English words. ")
+            append("If Audio 2 is another language (e.g. Bengali), silence, gibberish, or unrelated words, set wordsMatched=false, scores 0-10, detectedIssue explaining what you heard, and empty wordFeedback/weakAreas. ")
+            append("STEP 2 (Strict Evidence Rule): ONLY report mistakes you genuinely hear in Audio 2. Do NOT invent generic or stereotypical accent mistakes if they did not occur in this recording. ")
+            append("Use simple respelling (e.g. 'WAH-ter' vs 'WAH-der', 'PHO-to-graphy' vs 'pho-TOG-raphy') instead of dense IPA. ")
+            append("STEP 3: Evaluate EVERY word of the target script in order in wordFeedback with rating GOOD, CLOSE, or WEAK. ")
+            append("For CLOSE or WEAK words, fill heardAs, americanTarget, a concrete physical mouthTip (tongue, lips, jaw, airflow), and weakArea from [$allowedTags]. ")
+            append("Put the top 1-4 observed weak category keys in weakAreas, 2-4 specific word-quoted fixes in fixes, and 2-3 physical tongue/lip/jaw drills in physicalDrills. ")
+            append("Respond strictly as JSON with keys: wordsMatched (bool), detectedIssue (string), heardTranscript (string), ")
+            append("accentScore (0-100), intonationScore (0-100), rhythmScore (0-100), soundScore (0-100), summary (1-2 honest sentences), ")
+            append("fixes (string[]), wordFeedback (array of {word, rating, heardAs, americanTarget, mouthTip, weakArea}), ")
+            append("weakAreas (string[]), physicalDrills (string[]).")
         }
     }
 
-    private fun buildPayload(refWav: ByteArray, userWav: ByteArray, transcript: String): String {
+    private fun buildPayload(
+        refWav: ByteArray,
+        userWav: ByteArray,
+        transcript: String,
+        telemetry: AcousticTelemetry?
+    ): String {
         val refB64 = Base64.encodeToString(refWav, Base64.NO_WRAP)
         val userB64 = Base64.encodeToString(userWav, Base64.NO_WRAP)
-        val scriptHint = if (transcript.isNotBlank()) "Target script: \"$transcript\". " else ""
-        val prompt = buildString {
-            append("You are a strict General American English accent coach. ")
-            append("Audio 1 is the target reference speaker. Audio 2 is the learner shadowing Audio 1. ")
-            append(scriptHint)
-            append("First check if Audio 2 actually speaks the same English words/sentence as Audio 1. ")
-            append("If Audio 2 is in another language (e.g. Bengali), silence, gibberish, or totally different words, set wordsMatched=false and set all scores between 0 and 10 with detectedIssue explaining what was heard. ")
-            append("Otherwise evaluate strictly on American English accent closeness: flap /t/, rhotic /r/, /v/ vs /w/, /th/, vowel reduction/schwa, stress-timing, and intonation melody. ")
-            append("Keep summary to 1-2 short honest sentences and fixes to 2-4 concrete actionable bullet strings. ")
-            append("Respond strictly as JSON with keys: wordsMatched (boolean), detectedIssue (string), accentScore (0-100 int), intonationScore (0-100 int), rhythmScore (0-100 int), soundScore (0-100 int), summary (string), fixes (string array).")
-        }
+        val prompt = buildPrompt(transcript, telemetry)
         return buildJsonObject {
             putJsonArray("contents") {
                 add(buildJsonObject {
@@ -130,34 +130,38 @@ class GeminiCritiqueClient {
         }.toString()
     }
 
-    private fun extractText(rawJson: String): String? {
-        val root = runCatching { json.parseToJsonElement(rawJson).jsonObject }.getOrNull() ?: return null
-        val parts = root["candidates"]?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray ?: return null
-        return parts.mapNotNull { (it as? JsonObject)?.get("text")?.jsonPrimitive?.content }
-            .joinToString("").trim().ifBlank { null }
-    }
-
-    private fun parseCritique(rawText: String): AiCritique {
+    internal fun parseCritique(rawText: String): AiCritique {
         val cleaned = rawText.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val dto = json.decodeFromString<CritiqueDto>(cleaned)
+        val words = dto.wordFeedback
+            .filter { it.word.isNotBlank() }
+            .map { wf ->
+                WordFeedback(
+                    word = wf.word.trim(),
+                    rating = WordRating.fromRaw(wf.rating),
+                    heardAs = wf.heardAs.trim(),
+                    americanTarget = wf.americanTarget.trim(),
+                    mouthTip = wf.mouthTip.trim(),
+                    weakArea = wf.weakArea.takeIf { it.isNotBlank() }?.let(WeakArea::fromRaw)
+                )
+            }
+        val areas = (dto.weakAreas.mapNotNull(WeakArea::fromRaw) +
+            words.filter { it.rating != WordRating.GOOD }.mapNotNull { it.weakArea })
+            .distinct()
+            .take(5)
         return AiCritique(
             wordsMatched = dto.wordsMatched,
             detectedIssue = dto.detectedIssue.trim(),
+            heardTranscript = dto.heardTranscript.trim(),
             accentScore = dto.accentScore.coerceIn(0, 100),
             intonationScore = dto.intonationScore.coerceIn(0, 100),
             rhythmScore = dto.rhythmScore.coerceIn(0, 100),
             soundScore = dto.soundScore.coerceIn(0, 100),
             summary = dto.summary.trim(),
-            fixes = dto.fixes.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
+            fixes = dto.fixes.map { it.trim() }.filter { it.isNotEmpty() }.take(5),
+            wordFeedback = words,
+            weakAreas = areas,
+            physicalDrills = dto.physicalDrills.map { it.trim() }.filter { it.isNotEmpty() }.take(4)
         )
-    }
-
-    private class HttpStatusException(val code: Int, message: String) : IllegalStateException(message)
-
-    companion object {
-        private const val PRIMARY_MODEL = "gemini-2.5-flash"
-        private const val FALLBACK_MODEL = "gemini-3.1-flash-lite-preview"
-        private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
     }
 }

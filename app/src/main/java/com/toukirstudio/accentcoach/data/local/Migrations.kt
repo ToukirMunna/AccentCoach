@@ -55,3 +55,15 @@ val MIGRATION_2_3: Migration = object : Migration(2, 3) {
         )
     }
 }
+
+/**
+ * Non-destructive migration from v3 to v4:
+ * adds nullable `ai_critique_json` column to `attempts` so structured Gemini critiques persist.
+ */
+val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `attempts` ADD COLUMN `ai_critique_json` TEXT DEFAULT NULL"
+        )
+    }
+}

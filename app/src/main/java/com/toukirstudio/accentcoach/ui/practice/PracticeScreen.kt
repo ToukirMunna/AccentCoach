@@ -155,7 +155,8 @@ private fun PracticeBody(
                 transcript = clip.transcript,
                 highlightProgress = if (refActive) state.playbackProgress else 0f,
                 isActiveSpeech = refActive || state.status == PracticeStatus.RECORDING,
-                onEditClick = viewModel::openScriptDialog
+                onEditClick = viewModel::openScriptDialog,
+                wordFeedback = state.aiCritique?.wordFeedback.orEmpty()
             )
         }
         item(key = "ladder") {

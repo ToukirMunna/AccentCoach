@@ -16,23 +16,14 @@ class AttemptRepositoryImpl(
     private val dispatchers: DispatcherProvider
 ) : AttemptRepository {
 
+    override fun observeAllAttempts(): Flow<List<Attempt>> =
+        attemptDao.observeAll()
+            .map { entities -> entities.map { it.toDomain() } }
+            .flowOn(dispatchers.io)
+
     override fun observeAttemptsForClip(clipId: Long): Flow<List<Attempt>> =
         attemptDao.observeForClip(clipId)
-            .map { entities ->
-                entities.map { entity ->
-                    Attempt(
-                        id = entity.id,
-                        clipId = entity.clipId,
-                        userFilePath = entity.userFilePath,
-                        transplantedFilePath = entity.transplantedFilePath,
-                        melodyScore = entity.melodyScore,
-                        rhythmScore = entity.rhythmScore,
-                        soundScore = entity.soundScore,
-                        comparisonJson = entity.comparisonJson,
-                        createdAt = entity.createdAt
-                    )
-                }
-            }
+            .map { entities -> entities.map { it.toDomain() } }
             .flowOn(dispatchers.io)
 
     override suspend fun saveAttempt(attempt: Attempt): Long = withContext(dispatchers.io) {
@@ -45,6 +36,7 @@ class AttemptRepositoryImpl(
                 rhythmScore = attempt.rhythmScore,
                 soundScore = attempt.soundScore,
                 comparisonJson = attempt.comparisonJson,
+                aiCritiqueJson = attempt.aiCritiqueJson,
                 createdAt = attempt.createdAt
             )
         )
@@ -55,6 +47,11 @@ class AttemptRepositoryImpl(
             attemptDao.updateTransplantedPath(attemptId, path)
         }
 
+    override suspend fun updateAiCritiqueJson(attemptId: Long, critiqueJson: String) =
+        withContext(dispatchers.io) {
+            attemptDao.updateAiCritiqueJson(attemptId, critiqueJson)
+        }
+
     override suspend fun deleteAttempt(attemptId: Long) = withContext(dispatchers.io) {
         val existing = attemptDao.getById(attemptId)
         existing?.let {
@@ -63,4 +60,17 @@ class AttemptRepositoryImpl(
         }
         attemptDao.deleteById(attemptId)
     }
+
+    private fun AttemptEntity.toDomain(): Attempt = Attempt(
+        id = id,
+        clipId = clipId,
+        userFilePath = userFilePath,
+        transplantedFilePath = transplantedFilePath,
+        melodyScore = melodyScore,
+        rhythmScore = rhythmScore,
+        soundScore = soundScore,
+        comparisonJson = comparisonJson,
+        aiCritiqueJson = aiCritiqueJson,
+        createdAt = createdAt
+    )
 }

@@ -3,11 +3,14 @@ package com.toukirstudio.accentcoach.ui.practice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferences
+import com.toukirstudio.accentcoach.data.repository.AiCritiqueSerializer
 import com.toukirstudio.accentcoach.data.repository.ComparisonSerializer
 import com.toukirstudio.accentcoach.di.DispatcherProvider
 import com.toukirstudio.accentcoach.domain.engine.AccentComparator
 import com.toukirstudio.accentcoach.domain.engine.TdPsolaEngine
+import com.toukirstudio.accentcoach.domain.model.AcousticTelemetry
 import com.toukirstudio.accentcoach.domain.model.Attempt
+import com.toukirstudio.accentcoach.domain.model.ComparisonResult
 import com.toukirstudio.accentcoach.domain.model.MismatchSegment
 import com.toukirstudio.accentcoach.domain.model.ShadowMode
 import com.toukirstudio.accentcoach.domain.repository.AccentCritiqueGateway
@@ -40,18 +43,16 @@ class PracticeViewModel(
     private var timerJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            _uiState.update { it.copy(speed = themePreferences.defaultPlaybackSpeed.first()) }
-        }
-        viewModelScope.launch {
-            clipRepository.observeClip(clipId).collect { clip -> _uiState.update { it.copy(clip = clip) } }
-        }
+        viewModelScope.launch { _uiState.update { it.copy(speed = themePreferences.defaultPlaybackSpeed.first()) } }
+        viewModelScope.launch { clipRepository.observeClip(clipId).collect { clip -> _uiState.update { it.copy(clip = clip) } } }
         viewModelScope.launch {
             attemptRepository.observeAttemptsForClip(clipId).collect { attempts ->
                 _uiState.update { cur ->
                     val chosen = attempts.firstOrNull { it.id == cur.activeAttempt?.id } ?: attempts.firstOrNull()
                     val comp = chosen?.let { ComparisonSerializer.decodeComparison(it.comparisonJson) }
-                    cur.copy(attempts = attempts, activeAttempt = chosen, activeComparison = comp)
+                    val persisted = AiCritiqueSerializer.decode(chosen?.aiCritiqueJson)
+                    val same = chosen?.id == cur.activeAttempt?.id
+                    cur.copy(attempts = attempts, activeAttempt = chosen, activeComparison = comp, aiCritique = persisted ?: if (same) cur.aiCritique else null)
                 }
             }
         }
@@ -59,11 +60,9 @@ class PracticeViewModel(
         viewModelScope.launch { audioGateway.playbackProgress.collect { p -> _uiState.update { it.copy(playbackProgress = p) } } }
         viewModelScope.launch {
             audioGateway.micAmplitude.collect { amp ->
-                _uiState.update { state ->
-                    val history = if (state.status == PracticeStatus.RECORDING) {
-                        (state.micHistory + amp).takeLast(28)
-                    } else state.micHistory
-                    state.copy(micAmplitude = amp, micHistory = history)
+                _uiState.update { st ->
+                    val hist = if (st.status == PracticeStatus.RECORDING) (st.micHistory + amp).takeLast(28) else st.micHistory
+                    st.copy(micAmplitude = amp, micHistory = hist)
                 }
             }
         }
@@ -84,7 +83,8 @@ class PracticeViewModel(
 
     fun selectAttempt(attempt: Attempt) {
         val comp = ComparisonSerializer.decodeComparison(attempt.comparisonJson)
-        _uiState.update { it.copy(activeAttempt = attempt, activeComparison = comp, aiCritique = null, critiqueError = null) }
+        val persisted = AiCritiqueSerializer.decode(attempt.aiCritiqueJson)
+        _uiState.update { it.copy(activeAttempt = attempt, activeComparison = comp, aiCritique = persisted, critiqueError = null) }
     }
 
     fun requestAiCritique() {
@@ -92,9 +92,14 @@ class PracticeViewModel(
         val clip = state.clip ?: return
         val attempt = state.activeAttempt ?: return
         if (state.isCritiquing) return
+        val telemetry = state.activeComparison?.toTelemetry()
         _uiState.update { it.copy(isCritiquing = true, critiqueError = null) }
         viewModelScope.launch {
-            runCatching { critiqueGateway.critique(clip.filePath, attempt.userFilePath, clip.transcript) }
+            runCatching {
+                val res = critiqueGateway.critique(clip.filePath, attempt.userFilePath, clip.transcript, telemetry)
+                attemptRepository.updateAiCritiqueJson(attempt.id, AiCritiqueSerializer.encode(res))
+                res
+            }
                 .onSuccess { res -> _uiState.update { it.copy(isCritiquing = false, aiCritique = res) } }
                 .onFailure { err -> _uiState.update { it.copy(isCritiquing = false, critiqueError = err.message ?: "error") } }
         }
@@ -200,9 +205,7 @@ class PracticeViewModel(
 
     private fun stopAndAnalyzeTake() {
         val clip = _uiState.value.clip ?: return
-        timerJob?.cancel()
-        timerJob = null
-        audioGateway.stopPlayback()
+        timerJob?.cancel(); timerJob = null; audioGateway.stopPlayback()
         _uiState.update { it.copy(status = PracticeStatus.ANALYZING) }
         viewModelScope.launch {
             val userBuf = audioGateway.stopRecording()
@@ -213,8 +216,7 @@ class PracticeViewModel(
             runCatching {
                 val (userPath, comparison) = withContext(dispatchers.default) {
                     val refBuf = audioGateway.readAudio(clip.filePath)
-                    val comp = AccentComparator.compare(refBuf, userBuf)
-                    audioGateway.saveUserTake(userBuf) to comp
+                    audioGateway.saveUserTake(userBuf) to AccentComparator.compare(refBuf, userBuf)
                 }
                 val newAttempt = Attempt(
                     id = 0L, clipId = clip.id, userFilePath = userPath, transplantedFilePath = null,
@@ -223,14 +225,20 @@ class PracticeViewModel(
                 )
                 val insertedId = attemptRepository.saveAttempt(newAttempt)
                 _uiState.update {
-                    it.copy(activeAttempt = newAttempt.copy(id = insertedId), activeComparison = comparison, status = PracticeStatus.IDLE)
+                    it.copy(
+                        activeAttempt = newAttempt.copy(id = insertedId), activeComparison = comparison,
+                        aiCritique = null, critiqueError = null, status = PracticeStatus.IDLE
+                    )
                 }
+                if (themePreferences.autoAiCritique.first() && !comparison.isOffTarget) requestAiCritique()
             }.onFailure { _uiState.update { it.copy(status = PracticeStatus.IDLE) } }
         }
     }
 
-    override fun onCleared() {
-        timerJob?.cancel()
-        audioGateway.release()
-    }
+    private fun ComparisonResult.toTelemetry(): AcousticTelemetry = AcousticTelemetry(
+        melodyScore, rhythmScore, soundScore, rhythm.speechRateRatio,
+        rhythm.userNpvi, rhythm.refNpvi, rhythm.userStressContrast, rhythm.refStressContrast, isOffTarget
+    )
+
+    override fun onCleared() { timerJob?.cancel(); audioGateway.release() }
 }

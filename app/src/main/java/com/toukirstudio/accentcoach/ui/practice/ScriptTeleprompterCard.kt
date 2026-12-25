@@ -35,6 +35,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.toukirstudio.accentcoach.R
+import com.toukirstudio.accentcoach.domain.model.WordFeedback
 
 @Composable
 fun ScriptTeleprompterCard(
@@ -42,7 +43,8 @@ fun ScriptTeleprompterCard(
     highlightProgress: Float,
     isActiveSpeech: Boolean,
     onEditClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    wordFeedback: List<WordFeedback> = emptyList()
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -67,14 +69,14 @@ fun ScriptTeleprompterCard(
                     Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.script_action_edit), modifier = Modifier.size(18.dp))
                 }
             }
-            if (transcript.isBlank()) {
-                Text(
+            when {
+                !isActiveSpeech && wordFeedback.isNotEmpty() -> WordHeatmapSection(wordFeedback = wordFeedback)
+                transcript.isBlank() -> Text(
                     text = stringResource(R.string.script_empty_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            } else {
-                HighlightedScriptText(transcript = transcript, progress = highlightProgress, active = isActiveSpeech)
+                else -> HighlightedScriptText(transcript = transcript, progress = highlightProgress, active = isActiveSpeech)
             }
         }
     }

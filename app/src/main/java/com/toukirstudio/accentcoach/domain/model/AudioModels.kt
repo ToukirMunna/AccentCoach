@@ -66,6 +66,7 @@ data class Attempt(
     val rhythmScore: Int,
     val soundScore: Int,
     val comparisonJson: String,
+    val aiCritiqueJson: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 ) {
     val overallScore: Int
@@ -139,17 +140,3 @@ data class ComparisonResult(
     val overallScore: Int
         get() = ((melodyScore * 0.4f) + (rhythmScore * 0.35f) + (soundScore * 0.25f)).toInt()
 }
-
-/**
- * Multimodal Gemini audio-to-audio coaching critique (optional deep check).
- */
-data class AiCritique(
-    val wordsMatched: Boolean,
-    val detectedIssue: String,
-    val accentScore: Int,
-    val intonationScore: Int,
-    val rhythmScore: Int,
-    val soundScore: Int,
-    val summary: String,
-    val fixes: List<String>
-)

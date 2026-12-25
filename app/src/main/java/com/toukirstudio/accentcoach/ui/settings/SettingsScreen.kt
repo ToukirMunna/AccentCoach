@@ -59,6 +59,7 @@ fun SettingsScreen(
         onSpeedSelected = viewModel::onDefaultSpeedSelected,
         onModelSelected = viewModel::onGeminiModelSelected,
         onVoiceSelected = viewModel::onGeminiVoiceSelected,
+        onAutoAiCritiqueToggled = viewModel::onAutoAiCritiqueToggled,
         onApiKeySaved = viewModel::onGeminiApiKeySaved,
         onApiKeyEdited = viewModel::clearApiKeySavedNotice,
         modifier = modifier
@@ -74,6 +75,7 @@ private fun SettingsContent(
     onSpeedSelected: (Float) -> Unit,
     onModelSelected: (String) -> Unit,
     onVoiceSelected: (String) -> Unit,
+    onAutoAiCritiqueToggled: (Boolean) -> Unit,
     onApiKeySaved: (String) -> Unit,
     onApiKeyEdited: () -> Unit,
     modifier: Modifier = Modifier
@@ -116,10 +118,12 @@ private fun SettingsContent(
             GeminiSettingsCard(
                 selectedModelId = state.geminiModelId,
                 selectedVoiceName = state.geminiVoiceName,
+                autoAiCritique = state.autoAiCritique,
                 apiKeyOverride = state.geminiApiKeyOverride,
                 apiKeySavedNotice = state.apiKeySavedNotice,
                 onModelSelected = onModelSelected,
                 onVoiceSelected = onVoiceSelected,
+                onAutoAiCritiqueToggled = onAutoAiCritiqueToggled,
                 onApiKeySaved = onApiKeySaved,
                 onApiKeyEdited = onApiKeyEdited
             )

@@ -33,7 +33,7 @@ import com.toukirstudio.accentcoach.R
 import com.toukirstudio.accentcoach.di.appContainer
 import com.toukirstudio.accentcoach.di.appViewModelFactory
 import com.toukirstudio.accentcoach.domain.model.Clip
-import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
+import com.toukirstudio.accentcoach.domain.model.WeakPointStat
 
 @Composable
 fun LibraryScreen(
@@ -44,9 +44,11 @@ fun LibraryScreen(
         factory = appViewModelFactory {
             LibraryViewModel(
                 appContainer.clipRepository,
+                appContainer.attemptRepository,
                 appContainer.clipImporter,
                 appContainer.practiceAudioGateway,
                 appContainer.ttsClipGenerator,
+                appContainer.weakPointDrillGateway,
                 appContainer.themePreferences
             )
         }
@@ -58,21 +60,13 @@ fun LibraryScreen(
     val refTitleFormat = stringResource(R.string.library_ref_title_format)
     val micSourceLabel = stringResource(R.string.library_ref_source_mic)
     val ttsSourceLabel = stringResource(R.string.library_tts_source_label)
+    val drillSourceLabel = stringResource(R.string.library_drill_source_label)
 
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.importAudio(it.toString(), fallbackTitle) }
     }
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            viewModel.toggleRecordReference(refTitleFormat, micSourceLabel)
-        } else {
-            viewModel.onPermissionDenied()
-        }
+    val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.toggleRecordReference(refTitleFormat, micSourceLabel) else viewModel.onPermissionDenied()
     }
 
     LibraryContent(
@@ -80,16 +74,12 @@ fun LibraryScreen(
         onOpenClip = onOpenClip,
         onOpenSettings = onOpenSettings,
         onGenerateClick = viewModel::openGenerateDialog,
+        onDrillWeakPoint = { stat -> viewModel.drillWeakPoint(stat, drillSourceLabel, onOpenClip) },
         onImportClick = { importLauncher.launch(arrayOf("audio/*")) },
         onRecordClick = {
-            val granted = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-            if (granted || state.isRecordingRef) {
-                viewModel.toggleRecordReference(refTitleFormat, micSourceLabel)
-            } else {
-                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (granted || state.isRecordingRef) viewModel.toggleRecordReference(refTitleFormat, micSourceLabel)
+            else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         },
         onDismissBanner = viewModel::dismissBanner,
         onRequestRename = viewModel::requestRename,
@@ -117,6 +107,7 @@ private fun LibraryContent(
     onOpenClip: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onGenerateClick: () -> Unit,
+    onDrillWeakPoint: (WeakPointStat) -> Unit,
     onImportClick: () -> Unit,
     onRecordClick: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -136,11 +127,7 @@ private fun LibraryContent(
                 title = {
                     Column {
                         Text(stringResource(R.string.library_title), style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            stringResource(R.string.library_subtitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text(stringResource(R.string.library_subtitle), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 actions = {
@@ -157,6 +144,7 @@ private fun LibraryContent(
             padding = padding,
             onOpenClip = onOpenClip,
             onGenerateClick = onGenerateClick,
+            onDrillWeakPoint = onDrillWeakPoint,
             onImportClick = onImportClick,
             onRecordClick = onRecordClick,
             onDismissBanner = onDismissBanner,
@@ -164,12 +152,8 @@ private fun LibraryContent(
             onRequestDelete = onRequestDelete
         )
     }
-    state.renameTarget?.let { clip ->
-        RenameClipDialog(clip = clip, onCancel = onCancelRename, onConfirm = onConfirmRename)
-    }
-    state.deleteTarget?.let { clip ->
-        DeleteClipDialog(clip = clip, onCancel = onCancelDelete, onConfirm = onConfirmDelete)
-    }
+    state.renameTarget?.let { RenameClipDialog(clip = it, onCancel = onCancelRename, onConfirm = onConfirmRename) }
+    state.deleteTarget?.let { DeleteClipDialog(clip = it, onCancel = onCancelDelete, onConfirm = onConfirmDelete) }
 }
 
 @Composable
@@ -178,12 +162,14 @@ private fun LibraryList(
     padding: PaddingValues,
     onOpenClip: (Long) -> Unit,
     onGenerateClick: () -> Unit,
+    onDrillWeakPoint: (WeakPointStat) -> Unit,
     onImportClick: () -> Unit,
     onRecordClick: () -> Unit,
     onDismissBanner: () -> Unit,
     onRequestRename: (Clip) -> Unit,
     onRequestDelete: (Clip) -> Unit
 ) {
+    val busy = state.isImporting || state.isGeneratingTts || state.isGeneratingDrill
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp),
@@ -200,10 +186,18 @@ private fun LibraryList(
                 onRecordClick = onRecordClick
             )
         }
-        state.banner?.let { banner ->
-            item(key = "banner") {
-                LibraryBannerCard(banner = banner, onDismiss = onDismissBanner)
+        if (state.weakPoints.isNotEmpty()) {
+            item(key = "weak_points") {
+                WeakPointsCard(
+                    weakPoints = state.weakPoints,
+                    isBusy = busy || state.isRecordingRef,
+                    isGeneratingDrill = state.isGeneratingDrill,
+                    onDrillClick = onDrillWeakPoint
+                )
             }
+        }
+        state.banner?.let { banner ->
+            item(key = "banner") { LibraryBannerCard(banner = banner, onDismiss = onDismissBanner) }
         }
         if (state.clips.isEmpty()) {
             item(key = "empty_card") { LibraryEmptyCard() }

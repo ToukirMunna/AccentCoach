@@ -20,6 +20,7 @@ data class SettingsUiState(
     val geminiVoiceName: String = GeminiTtsVoice.DEFAULT_VOICE_NAME,
     val geminiModelId: String = GeminiTtsModel.DEFAULT_MODEL_ID,
     val geminiApiKeyOverride: String = "",
+    val autoAiCritique: Boolean = false,
     val apiKeySavedNotice: Boolean = false
 )
 
@@ -40,8 +41,11 @@ class SettingsViewModel(
             themePreferences.geminiModelId,
             themePreferences.geminiApiKeyOverride
         ) { voice, model, key -> Triple(voice, model, key) },
-        apiKeySaved
-    ) { appearance, gemini, saved ->
+        combine(
+            themePreferences.autoAiCritique,
+            apiKeySaved
+        ) { autoCritique, saved -> autoCritique to saved }
+    ) { appearance, gemini, extras ->
         SettingsUiState(
             themeMode = appearance.first,
             dynamicColor = appearance.second,
@@ -49,7 +53,8 @@ class SettingsViewModel(
             geminiVoiceName = gemini.first,
             geminiModelId = gemini.second,
             geminiApiKeyOverride = gemini.third,
-            apiKeySavedNotice = saved
+            autoAiCritique = extras.first,
+            apiKeySavedNotice = extras.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -75,6 +80,10 @@ class SettingsViewModel(
 
     fun onGeminiModelSelected(modelId: String) {
         viewModelScope.launch { themePreferences.setGeminiModelId(modelId) }
+    }
+
+    fun onAutoAiCritiqueToggled(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setAutoAiCritique(enabled) }
     }
 
     fun onGeminiApiKeySaved(apiKey: String) {

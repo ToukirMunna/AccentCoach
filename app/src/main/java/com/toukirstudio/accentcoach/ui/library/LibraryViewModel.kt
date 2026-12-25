@@ -3,14 +3,19 @@ package com.toukirstudio.accentcoach.ui.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferences
+import com.toukirstudio.accentcoach.data.repository.AiCritiqueSerializer
+import com.toukirstudio.accentcoach.domain.engine.WeakPointAggregator
 import com.toukirstudio.accentcoach.domain.model.Clip
 import com.toukirstudio.accentcoach.domain.model.GeminiTtsModel
 import com.toukirstudio.accentcoach.domain.model.GeminiTtsVoice
 import com.toukirstudio.accentcoach.domain.model.TtsSpeakingStyle
+import com.toukirstudio.accentcoach.domain.model.WeakPointStat
+import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
 import com.toukirstudio.accentcoach.domain.repository.ClipImporter
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
 import com.toukirstudio.accentcoach.domain.repository.TtsClipGenerator
+import com.toukirstudio.accentcoach.domain.repository.WeakPointDrillGateway
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,8 +32,10 @@ sealed interface LibraryBanner {
 
 data class LibraryUiState(
     val clips: List<Clip> = emptyList(),
+    val weakPoints: List<WeakPointStat> = emptyList(),
     val isImporting: Boolean = false,
     val isGeneratingTts: Boolean = false,
+    val isGeneratingDrill: Boolean = false,
     val showGenerateDialog: Boolean = false,
     val defaultGeminiVoice: String = GeminiTtsVoice.DEFAULT_VOICE_NAME,
     val isRecordingRef: Boolean = false,
@@ -40,9 +47,11 @@ data class LibraryUiState(
 
 class LibraryViewModel(
     private val clipRepository: ClipRepository,
+    private val attemptRepository: AttemptRepository,
     private val clipImporter: ClipImporter,
     private val audioGateway: PracticeAudioGateway,
     private val ttsClipGenerator: TtsClipGenerator,
+    private val weakPointDrillGateway: WeakPointDrillGateway,
     private val themePreferences: ThemePreferences
 ) : ViewModel() {
 
@@ -54,6 +63,15 @@ class LibraryViewModel(
             clipRepository.observeClips()
                 .catch { e -> _uiState.update { it.copy(banner = LibraryBanner.Error(e.message.orEmpty())) } }
                 .collect { clips -> _uiState.update { it.copy(clips = clips) } }
+        }
+        viewModelScope.launch {
+            attemptRepository.observeAllAttempts()
+                .catch { /* keep weakPoints empty if DB stream errors */ }
+                .collect { attempts ->
+                    val critiques = attempts.mapNotNull { AiCritiqueSerializer.decode(it.aiCritiqueJson) }
+                    val stats = WeakPointAggregator.aggregate(critiques, maxItems = 4)
+                    _uiState.update { it.copy(weakPoints = stats) }
+                }
         }
         viewModelScope.launch {
             audioGateway.micAmplitude.collect { amp ->
@@ -77,7 +95,7 @@ class LibraryViewModel(
         sourceLabel: String,
         onCreated: (Long) -> Unit
     ) {
-        if (_uiState.value.isGeneratingTts) return
+        if (_uiState.value.isGeneratingTts || _uiState.value.isGeneratingDrill) return
         _uiState.update { it.copy(showGenerateDialog = false, isGeneratingTts = true, banner = null) }
         viewModelScope.launch {
             runCatching {
@@ -91,6 +109,33 @@ class LibraryViewModel(
                     it.copy(
                         isGeneratingTts = false,
                         banner = LibraryBanner.Error(err.message ?: "TTS failed")
+                    )
+                }
+            }
+        }
+    }
+
+    fun drillWeakPoint(
+        stat: WeakPointStat,
+        sourceLabel: String,
+        onCreated: (Long) -> Unit
+    ) {
+        if (_uiState.value.isGeneratingTts || _uiState.value.isGeneratingDrill) return
+        _uiState.update { it.copy(isGeneratingDrill = true, banner = null) }
+        viewModelScope.launch {
+            runCatching {
+                val sentence = weakPointDrillGateway.generateDrillText(stat.area, stat.recentExamples)
+                val voice = themePreferences.geminiVoiceName.first().ifBlank { GeminiTtsVoice.DEFAULT_VOICE_NAME }
+                val modelId = themePreferences.geminiModelId.first().ifBlank { GeminiTtsModel.DEFAULT_MODEL_ID }
+                ttsClipGenerator.generateClip(sentence, voice, modelId, TtsSpeakingStyle.NATURAL, sourceLabel)
+            }.onSuccess { clipId ->
+                _uiState.update { it.copy(isGeneratingDrill = false) }
+                onCreated(clipId)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isGeneratingDrill = false,
+                        banner = LibraryBanner.Error(err.message ?: "Drill failed")
                     )
                 }
             }
@@ -112,10 +157,7 @@ class LibraryViewModel(
                 }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(
-                            isImporting = false,
-                            banner = LibraryBanner.Error(err.message ?: "unknown")
-                        )
+                        it.copy(isImporting = false, banner = LibraryBanner.Error(err.message ?: "unknown"))
                     }
                 }
         }
@@ -129,41 +171,23 @@ class LibraryViewModel(
                 val title = titlePrefix.format(_uiState.value.clips.size + 1)
                 runCatching { clipImporter.saveRecordedReference(buf, title, sourceLabel) }
                     .onSuccess {
-                        _uiState.update {
-                            it.copy(
-                                isImporting = false,
-                                banner = LibraryBanner.Imported(sourceLabel, 1)
-                            )
-                        }
+                        _uiState.update { it.copy(isImporting = false, banner = LibraryBanner.Imported(sourceLabel, 1)) }
                     }
                     .onFailure { err ->
-                        _uiState.update {
-                            it.copy(
-                                isImporting = false,
-                                banner = LibraryBanner.Error(err.message ?: "short")
-                            )
-                        }
+                        _uiState.update { it.copy(isImporting = false, banner = LibraryBanner.Error(err.message ?: "short")) }
                     }
             }
         } else {
             val started = audioGateway.startRecording(viewModelScope)
-            if (started) {
-                _uiState.update { it.copy(isRecordingRef = true, banner = null) }
-            } else {
-                _uiState.update { it.copy(banner = LibraryBanner.PermissionMissing) }
-            }
+            if (started) _uiState.update { it.copy(isRecordingRef = true, banner = null) }
+            else _uiState.update { it.copy(banner = LibraryBanner.PermissionMissing) }
         }
     }
 
-    fun onPermissionDenied() {
-        _uiState.update { it.copy(banner = LibraryBanner.PermissionMissing) }
-    }
-
+    fun onPermissionDenied() = _uiState.update { it.copy(banner = LibraryBanner.PermissionMissing) }
     fun dismissBanner() = _uiState.update { it.copy(banner = null) }
-
     fun requestRename(clip: Clip) = _uiState.update { it.copy(renameTarget = clip) }
     fun cancelRename() = _uiState.update { it.copy(renameTarget = null) }
-
     fun confirmRename(newTitle: String) {
         val target = _uiState.value.renameTarget ?: return
         _uiState.update { it.copy(renameTarget = null) }
@@ -172,7 +196,6 @@ class LibraryViewModel(
 
     fun requestDelete(clip: Clip) = _uiState.update { it.copy(deleteTarget = clip) }
     fun cancelDelete() = _uiState.update { it.copy(deleteTarget = null) }
-
     fun confirmDelete() {
         val target = _uiState.value.deleteTarget ?: return
         _uiState.update { it.copy(deleteTarget = null) }
@@ -180,8 +203,6 @@ class LibraryViewModel(
     }
 
     override fun onCleared() {
-        if (_uiState.value.isRecordingRef) {
-            audioGateway.release()
-        }
+        if (_uiState.value.isRecordingRef) audioGateway.release()
     }
 }

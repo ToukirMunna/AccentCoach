@@ -28,6 +28,9 @@ interface AttemptDao {
     @Query("UPDATE attempts SET transplanted_file_path = :path WHERE id = :id")
     suspend fun updateTransplantedPath(id: Long, path: String)
 
+    @Query("UPDATE attempts SET ai_critique_json = :critiqueJson WHERE id = :id")
+    suspend fun updateAiCritiqueJson(id: Long, critiqueJson: String)
+
     @Query("DELETE FROM attempts WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

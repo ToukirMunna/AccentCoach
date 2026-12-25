@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">AccentCoach</string>
 
     <!-- Baseline strings kept for instrumentation tests -->
@@ -28,11 +28,13 @@
     <string name="dynamic_monet_subtitle">Adapt palette to wallpaper on Android 12+</string>
     <string name="default_speed_title">Default Playback Speed</string>
     <string name="speed_chip_format">%.2fx</string>
-    <string name="offline_privacy_title">Local Analysis + Optional Gemini TTS</string>
-    <string name="offline_privacy_body">All audio decoding, pitch tracking, Dynamic Time Warping, rhythm scoring, and melody transplantation run locally on your device with zero transcription. Internet is used only when you generate a reference clip with Gemini Live TTS.</string>
-    <string name="gemini_settings_title">Gemini Live TTS</string>
-    <string name="gemini_model_label">Model</string>
+    <string name="offline_privacy_title">Local Analysis + Optional Gemini AI</string>
+    <string name="offline_privacy_body">All audio decoding, pitch tracking, Dynamic Time Warping, rhythm scoring, and melody transplantation run locally on your device. Internet is used only when you generate a clip, run AI accent critique, or drill weak points with Gemini.</string>
+    <string name="gemini_settings_title">Gemini AI Coach &amp; TTS</string>
+    <string name="gemini_model_label">TTS Model</string>
     <string name="gemini_voice_label">Default American Voice</string>
+    <string name="gemini_auto_critique_title">Auto-Run AI Accent Critique</string>
+    <string name="gemini_auto_critique_subtitle">Automatically inspect words and weak sounds right after recording</string>
     <string name="gemini_api_key_label">Custom API Key (Optional)</string>
     <string name="gemini_api_key_hint">Leave blank to use local build key</string>
     <string name="gemini_api_key_saved">API key updated</string>
@@ -66,7 +68,9 @@
     <string name="library_more_actions">Clip actions</string>
     <string name="library_generate_tts">Generate AI Audio</string>
     <string name="library_generating_tts">Generating American accent audio…</string>
+    <string name="library_generating_drill">Creating targeted weak-point drill…</string>
     <string name="library_tts_source_label">Gemini TTS</string>
+    <string name="library_drill_source_label">Weak-Point Drill</string>
     <string name="tts_dialog_title">Generate Shadow Clip</string>
     <string name="tts_text_hint">Type or paste English sentence to shadow</string>
     <string name="tts_sample_prompt">For example: I was gonna grab a cup of coffee, but it started pouring rain.</string>
@@ -77,6 +81,25 @@
     <string name="tts_style_expressive">Expressive</string>
     <string name="tts_action_generate">Generate</string>
     <string name="tts_error_empty">Enter a sentence or phrase first.</string>
+
+    <!-- Weak Points Dashboard -->
+    <string name="weak_points_title">Your Weak Points</string>
+    <string name="weak_points_subtitle">Tracked across your analyzed takes. Tap Drill to generate a targeted American clip.</string>
+    <string name="weak_points_hits_format">%1$dx</string>
+    <string name="weak_points_examples_format">Words: %1$s</string>
+    <string name="weak_points_action_drill">Drill</string>
+    <string name="weak_area_schwa">Schwa &amp; Reduction</string>
+    <string name="weak_area_flap_t">American Flap /t/</string>
+    <string name="weak_area_rhotic_r">Rhotic /r/</string>
+    <string name="weak_area_vowel_contrast">American Vowels</string>
+    <string name="weak_area_th_sound">TH Sounds</string>
+    <string name="weak_area_v_vs_w">/v/ vs /w/</string>
+    <string name="weak_area_word_stress">Word Stress</string>
+    <string name="weak_area_intonation">Pitch &amp; Intonation</string>
+    <string name="weak_area_rhythm_timing">Stress-Timed Rhythm</string>
+    <string name="weak_area_linking">Connected Speech</string>
+    <string name="weak_area_consonant_cluster">Consonant Clusters</string>
+    <string name="weak_area_aspiration">Aspirated /p, t, k/</string>
 
     <!-- Practice / Shadowing Studio -->
     <string name="practice_title">Shadow Studio</string>
@@ -121,7 +144,7 @@
     <string name="rhythm_tip_even">Syllables sound a bit too even. Compress small unstressed words and stretch stressed beats.</string>
     <string name="rhythm_tip_good">Strong stress-timed contrast matching the speaker cadence.</string>
 
-    <!-- Mismatches & History -->
+    <!-- Mismatches, Word Heatmap & History -->
     <string name="mismatches_title">Focus Regions (Tap for A/B)</string>
     <string name="mismatches_none">Clean match across the phrase. Try increasing speed or switching to Shadow mode.</string>
     <string name="mismatch_range_format">%1$.1fs – %2$.1fs</string>
@@ -139,6 +162,13 @@
     <string name="script_action_add">Add Script</string>
     <string name="script_dialog_title">Edit Spoken Script</string>
     <string name="script_dialog_hint">Exact text spoken in this clip</string>
+    <string name="word_heatmap_hint">Tap any highlighted word to see what was heard vs. General American.</string>
+    <string name="word_rating_good">Strong</string>
+    <string name="word_rating_close">Close</string>
+    <string name="word_rating_weak">Needs Work</string>
+    <string name="word_heard_target_format">Heard: %1$s  →  American: %2$s</string>
+    <string name="word_mouth_tip_label">Mouth Cue: %1$s</string>
+    <string name="word_good_note">Pronunciation and stress matched the American target cleanly.</string>
     <string name="recording_elapsed_format">Listening · %1$.1fs</string>
     <string name="playback_time_format">%1$.1fs / %2$.1fs</string>
     <string name="review_overall_title">Overall Match</string>
@@ -157,11 +187,18 @@
     <string name="review_off_target_body">This take did not line up with the reference phrase. Scores are capped—make sure you spoke the same English words.</string>
     <string name="critique_card_title">Deep AI Accent Critique</string>
     <string name="critique_button_analyze">Analyze Accent with Gemini</string>
-    <string name="critique_loading">Comparing both audio clips directly…</string>
+    <string name="critique_button_reanalyze">Re-Analyze with Gemini</string>
+    <string name="critique_loading">Comparing both audio clips word by word…</string>
     <string name="critique_words_mismatch">Words did not match</string>
     <string name="critique_words_matched">Words matched</string>
-    <string name="critique_accent_label">Accent</string>
-    <string name="critique_fixes_title">What to Fix Next</string>
+    <string name="critique_accent_label">AI Accent</string>
+    <string name="critique_heard_label">Heard: \"%1$s\"</string>
+    <string name="critique_sub_intonation">Intonation</string>
+    <string name="critique_sub_rhythm">Rhythm</string>
+    <string name="critique_sub_sound">Sounds</string>
+    <string name="critique_weak_areas_title">Detected Weak Areas</string>
+    <string name="critique_fixes_title">Word-Specific Fixes</string>
+    <string name="critique_drills_title">Mouth &amp; Tongue Drills</string>
     <string name="critique_error_format">AI critique failed: %1$s</string>
-    <string name="critique_hint">Sends Original + Your Take directly to Gemini for phonetic feedback (flap /t/, /v/ vs /w/, /th/, vowel reduction, stress).</string>
+    <string name="critique_hint">Compares Original + Your Take directly with Gemini for word-by-word American accent feedback, physical mouth tips, and weak-point tracking.</string>
 </resources>

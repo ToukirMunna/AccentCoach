@@ -15,6 +15,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,10 +35,12 @@ import com.toukirstudio.accentcoach.domain.model.GeminiTtsVoice
 fun GeminiSettingsCard(
     selectedModelId: String,
     selectedVoiceName: String,
+    autoAiCritique: Boolean,
     apiKeyOverride: String,
     apiKeySavedNotice: Boolean,
     onModelSelected: (String) -> Unit,
     onVoiceSelected: (String) -> Unit,
+    onAutoAiCritiqueToggled: (Boolean) -> Unit,
     onApiKeySaved: (String) -> Unit,
     onApiKeyEdited: () -> Unit
 ) {
@@ -69,8 +72,28 @@ fun GeminiSettingsCard(
                     )
                 }
             }
+            AutoCritiqueToggleRow(autoAiCritique, onAutoAiCritiqueToggled)
             ApiKeyOverrideRow(apiKeyOverride, apiKeySavedNotice, onApiKeySaved, onApiKeyEdited)
         }
+    }
+}
+
+@Composable
+private fun AutoCritiqueToggleRow(enabled: Boolean, onToggled: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(R.string.gemini_auto_critique_title), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.gemini_auto_critique_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = enabled, onCheckedChange = onToggled)
     }
 }
 

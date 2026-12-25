@@ -22,8 +22,10 @@ interface ClipRepository {
 }
 
 interface AttemptRepository {
+    fun observeAllAttempts(): Flow<List<Attempt>>
     fun observeAttemptsForClip(clipId: Long): Flow<List<Attempt>>
     suspend fun saveAttempt(attempt: Attempt): Long
     suspend fun updateTransplantedPath(attemptId: Long, path: String)
+    suspend fun updateAiCritiqueJson(attemptId: Long, critiqueJson: String)
     suspend fun deleteAttempt(attemptId: Long)
 }

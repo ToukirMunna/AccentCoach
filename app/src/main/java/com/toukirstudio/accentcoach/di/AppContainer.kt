@@ -1,4 +1,4 @@
-﻿package com.toukirstudio.accentcoach.di
+package com.toukirstudio.accentcoach.di
 
 import android.content.Context
 import androidx.room.Room
@@ -9,26 +9,32 @@ import com.toukirstudio.accentcoach.data.audio.ClipFileStore
 import com.toukirstudio.accentcoach.data.audio.ClipImporterImpl
 import com.toukirstudio.accentcoach.data.audio.GeminiClipGenerator
 import com.toukirstudio.accentcoach.data.audio.PracticeAudioGatewayImpl
-import com.toukirstudio.accentcoach.data.remote.gemini.GeminiCritiqueClient
-import com.toukirstudio.accentcoach.data.remote.gemini.GeminiLiveAudioClient
 import com.toukirstudio.accentcoach.data.local.AppDatabase
 import com.toukirstudio.accentcoach.data.local.MIGRATION_1_2
 import com.toukirstudio.accentcoach.data.local.MIGRATION_2_3
+import com.toukirstudio.accentcoach.data.local.MIGRATION_3_4
 import com.toukirstudio.accentcoach.data.local.dao.AppConfigDao
 import com.toukirstudio.accentcoach.data.local.dao.AttemptDao
 import com.toukirstudio.accentcoach.data.local.dao.ClipDao
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferences
 import com.toukirstudio.accentcoach.data.preferences.ThemePreferencesImpl
+import com.toukirstudio.accentcoach.data.remote.gemini.GeminiCritiqueClient
+import com.toukirstudio.accentcoach.data.remote.gemini.GeminiDrillClient
+import com.toukirstudio.accentcoach.data.remote.gemini.GeminiLiveAudioClient
 import com.toukirstudio.accentcoach.data.repository.AttemptRepositoryImpl
 import com.toukirstudio.accentcoach.data.repository.ClipRepositoryImpl
+import com.toukirstudio.accentcoach.domain.model.AcousticTelemetry
+import com.toukirstudio.accentcoach.domain.model.WeakArea
 import com.toukirstudio.accentcoach.domain.repository.AccentCritiqueGateway
 import com.toukirstudio.accentcoach.domain.repository.AttemptRepository
 import com.toukirstudio.accentcoach.domain.repository.ClipImporter
 import com.toukirstudio.accentcoach.domain.repository.ClipRepository
 import com.toukirstudio.accentcoach.domain.repository.PracticeAudioGateway
 import com.toukirstudio.accentcoach.domain.repository.TtsClipGenerator
-
+import com.toukirstudio.accentcoach.domain.repository.WeakPointDrillGateway
+import java.io.File
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
  * Manual dependency injection container.
@@ -46,7 +52,7 @@ class AppContainer(private val context: Context) {
             AppDatabase::class.java,
             "app_database"
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 
@@ -83,18 +89,33 @@ class AppContainer(private val context: Context) {
         PracticeAudioGatewayImpl(audioPlayer, audioRecorder, clipFileStore)
     }
 
-    // === Gemini Live TTS ===
+    // === Gemini Live TTS, Audio Critique & Drill Generator ===
     val geminiLiveAudioClient: GeminiLiveAudioClient by lazy { GeminiLiveAudioClient() }
     val geminiCritiqueClient: GeminiCritiqueClient by lazy { GeminiCritiqueClient() }
+    val geminiDrillClient: GeminiDrillClient by lazy { GeminiDrillClient() }
 
     val accentCritiqueGateway: AccentCritiqueGateway by lazy {
         object : AccentCritiqueGateway {
-            override suspend fun critique(refPath: String, userPath: String, transcript: String) =
-                kotlinx.coroutines.withContext(dispatchers.io) {
-                    val refBytes = java.io.File(refPath).readBytes()
-                    val userBytes = java.io.File(userPath).readBytes()
+            override suspend fun critique(
+                refPath: String,
+                userPath: String,
+                transcript: String,
+                telemetry: AcousticTelemetry?
+            ) = withContext(dispatchers.io) {
+                val refBytes = File(refPath).readBytes()
+                val userBytes = File(userPath).readBytes()
+                val keyOverride = themePreferences.geminiApiKeyOverride.first()
+                geminiCritiqueClient.critique(refBytes, userBytes, transcript, telemetry, keyOverride)
+            }
+        }
+    }
+
+    val weakPointDrillGateway: WeakPointDrillGateway by lazy {
+        object : WeakPointDrillGateway {
+            override suspend fun generateDrillText(area: WeakArea, recentExamples: List<String>) =
+                withContext(dispatchers.io) {
                     val keyOverride = themePreferences.geminiApiKeyOverride.first()
-                    geminiCritiqueClient.critique(refBytes, userBytes, transcript, keyOverride)
+                    geminiDrillClient.generateDrillSentence(area, recentExamples, keyOverride)
                 }
         }
     }

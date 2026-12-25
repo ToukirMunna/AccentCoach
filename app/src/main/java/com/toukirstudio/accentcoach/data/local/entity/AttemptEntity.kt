@@ -36,6 +36,8 @@ data class AttemptEntity(
     val soundScore: Int,
     @ColumnInfo(name = "comparison_json")
     val comparisonJson: String,
+    @ColumnInfo(name = "ai_critique_json")
+    val aiCritiqueJson: String? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: Long
 )

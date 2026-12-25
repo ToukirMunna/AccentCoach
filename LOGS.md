@@ -1,4 +1,6 @@
 # Project Logs
+[2026-12-25 06:06 PM]
+Upgraded Gemini audio critique with DSP telemetry grounding, anti-stereotype evidence rules, word-by-word ratings with mouth/tongue tips, and Room v4 persistence (`MIGRATION_3_4`, `AiCritiqueSerializer`); added tappable color-coded `WordHeatmapSection`, AI sub-score bars and physical drills in `AiCritiqueCard`, optional Auto-Run AI Critique setting, and Library `WeakPointsCard` with 1-tap Gemini drill clip generation (`WeakPointAggregator`, `GeminiDrillClient`).
 [2026-12-25 05:54 PM]
 Replaced fat-tail exp scoring with zero-floored Pearson pitch correlation, slope-direction matching, aligned energy-envelope rhythm correlation, Delta-weighted MFCC distance (downweighting c0), and an isOffTarget gate so Bangla/gibberish scores low instead of ~40%; added optional Gemini audio-to-audio accent critique (GeminiCritiqueClient, AiCritiqueCard, OffTargetWarningCard) and ScoringCalibrationTest.
 [2026-12-25 05:44 PM]

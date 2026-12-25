@@ -1,4 +1,4 @@
-﻿package com.toukirstudio.accentcoach.data.local
+package com.toukirstudio.accentcoach.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -14,7 +14,7 @@ import com.toukirstudio.accentcoach.data.local.entity.ClipEntity
  */
 @Database(
     entities = [AppConfigEntity::class, ClipEntity::class, AttemptEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
